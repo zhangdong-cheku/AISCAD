@@ -1329,6 +1329,8 @@ export const CadStudio: React.FC<CadStudioProps> = ({
     placements,
     customParts,
     sceneRef,
+    cameraRef,
+    controlsRef,
     proxyRef,
     solidRef,
     rendererRef,

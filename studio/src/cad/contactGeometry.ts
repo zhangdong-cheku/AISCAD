@@ -83,46 +83,80 @@ export const ringSource = `module rt_internal(teeth=36, mod=1.6, h=9, wall=4) {
   }
 }`;
 
-// Preserve holes and internal teeth. Extrude the actual cap triangles,
-// merging adjacent faces only where their union is convex.
+// Preserve holes, internal teeth, and stepped flanges/recessed pockets.
+// Extrude horizontal upward-facing cap triangles down to min.y, merging adjacent faces where convex.
 export function prisms(g:SimPreparedGeometry) {
   const {indices:f,verticesMm:v,localBoxMm:{min,max}}=g;
-  const cap=(i:number)=>Math.abs(v[i*3+1]-max.y)<.001;
-  const polys:number[][]=[];
-  const edges=new Map<string,number[]>();
-  const key=(a:number,b:number)=>a+'_'+b;
-  const convex=(p:number[])=>{
-    let sign=0;
-    for(let i=0;i<p.length;i++){
-      const a=3*p[i], b=3*p[(i+1)%p.length], c=3*p[(i+2)%p.length];
-      const cross=(v[b]-v[a])*(v[c+2]-v[a+2])-(v[b+2]-v[a+2])*(v[c]-v[a]);
-      if(Math.abs(cross)<1e-6) continue;
-      if(sign*cross<0) return false;
-      sign=Math.sign(cross);
-    }
-    return sign!==0;
-  };
+  const topCap=(i:number)=>Math.abs(v[i*3+1]-max.y)<.002;
+  let topSign = 0;
   for(let i=0;i<f.length;i+=3){
-    let p=[f[i],f[i+1],f[i+2]];
-    if(!p.every(cap) || !convex(p)) continue;
-    for(let k=0;k<p.length;k++){
-      const a=p[k], b=p[(k+1)%p.length], q=edges.get(key(b,a));
-      if(!q?.length) continue;
-      const j=q.indexOf(b);
-      const joined=[...p.slice(k+1),...p.slice(0,k),...q.slice(j+1),...q.slice(0,j)];
-      if(!convex(joined)) continue;
-      q.length=0;
-      p=joined;
-      k=-1;
+    const a=f[i], b=f[i+1], c=f[i+2];
+    if(topCap(a)&&topCap(b)&&topCap(c)){
+      const ny=(v[b*3+2]-v[a*3+2])*(v[c*3]-v[a*3])-(v[b*3]-v[a*3])*(v[c*3+2]-v[a*3+2]);
+      if(Math.abs(ny)>1e-6){ topSign=Math.sign(ny); break; }
     }
-    polys.push(p);
-    p.forEach((a,k)=>edges.set(key(a,p[(k+1)%p.length]),p));
   }
-  return polys.filter(p=>p.length).map(p=>p.flatMap(a=>[v[a*3],min.y,v[a*3+2],v[a*3],max.y,v[a*3+2]]));
+  const horizTier=(a:number,b:number,c:number)=>{
+    const ya=v[a*3+1], yb=v[b*3+1], yc=v[c*3+1];
+    if (ya <= min.y + 0.05) return null;
+    if (Math.abs(ya-yb)>.003 || Math.abs(ya-yc)>.003) return null;
+    const ny = (v[b*3+2]-v[a*3+2])*(v[c*3]-v[a*3]) - (v[b*3]-v[a*3])*(v[c*3+2]-v[a*3+2]);
+    return (topSign !== 0 ? ny * topSign > 1e-6 : Math.abs(ny) > 1e-6) ? Math.round(ya * 100) : null;
+  };
+  const buildFromFilter = (acceptTri: (i0:number,i1:number,i2:number)=>number|null) => {
+    const polysByTier = new Map<number, {poly:number[]; topY:number}[]>();
+    const edgesByTier = new Map<number, Map<string, number[]>>();
+    const key=(a:number,b:number)=>a+'_'+b;
+    const convex=(p:number[])=>{
+      let sign=0;
+      for(let i=0;i<p.length;i++){
+        const a=3*p[i], b=3*p[(i+1)%p.length], c=3*p[(i+2)%p.length];
+        const cross=(v[b]-v[a])*(v[c+2]-v[a+2])-(v[b+2]-v[a+2])*(v[c]-v[a]);
+        if(Math.abs(cross)<1e-6) continue;
+        if(sign*cross<0) return false;
+        sign=Math.sign(cross);
+      }
+      return sign!==0;
+    };
+    for(let i=0;i<f.length;i+=3){
+      let p=[f[i],f[i+1],f[i+2]];
+      const tier = acceptTri(p[0],p[1],p[2]);
+      if(tier===null || !convex(p)) continue;
+      let edges = edgesByTier.get(tier);
+      if(!edges){ edges = new Map(); edgesByTier.set(tier, edges); }
+      let polys = polysByTier.get(tier);
+      if(!polys){ polys = []; polysByTier.set(tier, polys); }
+      const topY = v[p[0]*3+1];
+      for(let k=0;k<p.length;k++){
+        const a=p[k], b=p[(k+1)%p.length], q=edges.get(key(b,a));
+        if(!q?.length) continue;
+        const j=q.indexOf(b);
+        const joined=[...p.slice(k+1),...p.slice(0,k),...q.slice(j+1),...q.slice(0,j)];
+        if(!convex(joined)) continue;
+        q.length=0;
+        p=joined;
+        k=-1;
+      }
+      polys.push({poly:p, topY});
+      p.forEach((a,k)=>edges!.set(key(a,p[(k+1)%p.length]),p));
+    }
+    const out: number[][] = [];
+    for(const list of polysByTier.values()){
+      for(const {poly, topY} of list){
+        if(poly.length) out.push(poly.flatMap(a=>[v[a*3],min.y,v[a*3+2],v[a*3],topY,v[a*3+2]]));
+      }
+    }
+    return out;
+  };
+  const topOnly = buildFromFilter((a,b,c)=>(topCap(a)&&topCap(b)&&topCap(c) ? 1 : null));
+  // Check if multi-tier horizontal caps exist (e.g. stepped flanged pin housing or recessed tray floor)
+  const multiTier = buildFromFilter(horizTier);
+  return multiTier.length > topOnly.length ? multiTier : topOnly;
 }
 
-// Inward offset of the path of an outer pin in the disc frame.
-export const cycloidSource = `module rt_cycloid(lobes=10, pitch_r=23, ecc=1.4, h=7, roller=1.9) {
+// High-resolution 0.25-deg (1440-vertex) analytical epitrochoid profile so 10..24-lobe & dual-disk
+// cycloidal reducers mesh cleanly in MuJoCo without coarse polygon chordal wedging.
+export const cycloidSource = `module rt_cycloid(lobes=10, pitch_r=23, ecc=1.4, h=7, roller=1.9, out_pins=6, out_r=11.2, out_pin_r=2.1) {
   N=lobes+1;
   function point(t)=let(
     dx=-pitch_r*sin(t)+ecc*N*sin(N*t),
@@ -130,9 +164,10 @@ export const cycloidSource = `module rt_cycloid(lobes=10, pitch_r=23, ecc=1.4, h
     k=(roller+0.035)/norm([dx,dy]))
     [pitch_r*cos(t)-ecc*cos(N*t)-k*dy,pitch_r*sin(t)-ecc*sin(N*t)+k*dx];
   linear_extrude(height=h,center=true) difference(){
-    polygon([for(a=[0:1:359]) point(a)]);
-    circle(r=4.65,$fn=40);
-    for(i=[0:5]) rotate(i*60) translate([11.2,0]) circle(r=2.1+ecc+.07,$fn=48);
+    polygon([for(a=[0:0.5:359.5]) point(a)]);
+    circle(r=4.65,$fn=48);
+    if (out_pins > 0)
+      for(i=[0:out_pins-1]) rotate(i*360/out_pins) translate([out_r,0]) circle(r=out_pin_r+ecc+.07,$fn=48);
   }
 }`;
 

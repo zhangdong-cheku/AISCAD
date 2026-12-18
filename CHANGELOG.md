@@ -1,5 +1,12 @@
 ﻿# 更新日志 / Changelog
 
+## 0.3.0
+- 工业机器人与高精度多体物理仿真引擎升级：
+  - **三维任意姿态夹爪/多指捏合引擎 (`simGrippers.ts` + `simCase.ts`)**：新增 `mode: 'pinch'` 与 `jawIds` 多指/双爪三维夹持空间质心与开合跨度自动判据（支持水平四连杆夹爪、倾斜五指灵巧手及翻转手腕在任意 3D 姿态下对动态自由刚体进行真实夹持、抬升与空间翻转，无需依赖仅限竖直向下的磁吸顶面检测）；放宽 `gapMm` 上限至 `120 mm` 并原生支持带凹槽边缘的沉孔分拣托盘（`delivered` 落位判据）。
+  - **原生零偏置工业机器人执行器标准库 (`simActuatorParts.ts`)**：新增 `CYC70`（Ø70×34 mm 225:1 同轴双摆线 + 5010 FOC 关节鼓，`sx_off = 0` 严格中心同轴旋转）、`CYC52`（Ø52×23 mm 150:1 紧凑型同轴摆线关节鼓，`sx_off = 0`）与 `STS3215`（飞特 45.2×24.7×35 mm 12V 30kg·cm 双端支撑串行总线舵机）三大双模态（`stator` / `rotor`）仿真执行器及零件库一键插入件。
+  - **MuJoCo 4.1.0 接触力学与多体耦合增强 (`contactGeometry.ts` + `simGraphBuilder.ts` + `mujocoModel.ts`)**：将 `rt_cycloid` 外摆线轮廓采样分辨率加密至 `0.5°`（720 顶点）并参数化开放 `out_pins / out_r / out_pin_r`（彻底消除 15~24 齿多盘少齿差摆线啮合的多边形弦高楔紧问题）；`prisms()` 扩展支持多级台阶水平面凹腔棱柱分解并向 `concaveIds` 中的全部自定义零件开放；`disabledCollisionPairs` 支持 `part::rotor` / `part::stator` 子角色精确排除，并防止未限定电机 ID 误屏蔽机架针齿壳啮合；MuJoCo 后端打通 `drive: { mode: 'servo' }` 耦合从动关节支持。
+  - **移动机器人平滑跟拍与相机视角预设 (`useCadPhysicsSimulation.ts`)**：`simCase.camera` 新增 `followPartId`（AGV / 轮式双臂机器人长行程行驶水平平滑跟随）及 `azimuthDeg / elevationDeg / distanceScale` 初始仿真视角自动对焦。
+
 ## 0.2.1
 - 中英文双语界面自适应与实时设置：
   - 支持 `自动跟随系统 (Auto)`、`简体中文` 与 `English` 三档界面语言模式；自动识别操作系统 / 浏览器语言环境，并在工作台顶栏快捷切换器、`语言 (L)` 菜单、`关于 AISCAD` 设置页及 `--native` 轻量模式菜单中提供实时无刷新切换（持久化至 `data/settings.json` 与 `localStorage`，同步驱动原生打开/保存文件对话框、看门狗提示与窗口标题）。

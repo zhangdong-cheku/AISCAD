@@ -209,7 +209,7 @@ export function buildMujocoModel(
     const ref = tr.mix && bodies.get(tr.mix.cluster);
     const linear = tr.kind==='lead_screw' || tr.kind==='rack_pinion';
     if (!a?.joint || !b?.joint || a.joint.kind==='slider' || (b.joint.kind==='slider') !== linear ||
-        (tr.mix && !ref?.joint) || tr.drive) {
+        (tr.mix && !ref?.joint)) {
       throw Error('请检查传动轴、滑轨和双向约束 · '+tr.label);
     }
     if (tr.disablePairCollision) exclude(a,b);

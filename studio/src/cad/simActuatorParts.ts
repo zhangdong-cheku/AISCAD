@@ -458,6 +458,94 @@ module sim_servo_actuator_impl(
   show_stator = (role == "all" || role == "stator");
   show_rotor  = (role == "all" || role == "rotor");
 
+  if (servo_preset == "CYC70" || servo_preset == "CYC52") {
+    // Coaxial Zero-Offset Industrial Double-Cycloidal / 5010 FOC Joint Drum (sx_off = 0!)
+    od = (servo_preset == "CYC70") ? 70.0 : 52.0;
+    bh_c = (servo_preset == "CYC70") ? 32.0 : 23.0;
+    bolts_n = (servo_preset == "CYC70") ? 12 : 8;
+    flange_r = (servo_preset == "CYC70") ? 24.0 : 18.0;
+    bell_h = (servo_preset == "CYC70") ? 12.0 : 8.5;
+    rc = od / 2;
+    if (show_stator) {
+      difference() {
+        union() {
+          cylinder(h=bh_c, d=od - 2.6, center=true, $fn=64);
+          for (sz = [-1, 1])
+            translate([0, 0, sz * (bh_c / 2 - 2.8)])
+              cylinder(h=5.6, d=od + 3.2, center=true, $fn=64);
+          for (a = [0 : 30 : 330])
+            rotate([0, 0, a])
+              translate([rc - 0.7, 0, 0])
+                cube([2.4, 2.6, bh_c - 7], center=true);
+          translate([0, 0, -bh_c / 2 - bell_h / 2])
+            cylinder(h=bell_h, d=od * 0.72, center=true, $fn=52);
+          translate([0, 0, -bh_c / 2 - bell_h - 1.6])
+            cube([od * 0.36, od * 0.36, 3.2], center=true);
+        }
+        for (i = [0 : bolts_n - 1])
+          rotate([0, 0, i * 360 / bolts_n])
+            translate([rc - 1.0, 0, 0])
+              cylinder(h=bh_c + 4, d=2.9, center=true, $fn=16);
+        for (a = [0 : 60 : 300])
+          rotate([0, 0, a])
+            translate([od * 0.22, 0, -bh_c / 2 - bell_h + 1])
+              cylinder(h=5, d=4.8, center=true, $fn=16);
+      }
+    }
+    if (show_rotor) {
+      translate([0, 0, bh_c / 2 + 2.2])
+        rotate([0, 0, initial_deg])
+          difference() {
+            union() {
+              cylinder(h=3.6, r=flange_r, center=true, $fn=56);
+              translate([flange_r * 0.55, 0, 1.2])
+                cube([flange_r * 0.55, 3.6, 2.0], center=true);
+            }
+            for (i = [0 : 5])
+              rotate([0, 0, i * 60])
+                translate([flange_r * 0.68, 0, 0])
+                  cylinder(h=6, d=3.0, center=true, $fn=18);
+            cylinder(h=6, d=8.0, center=true, $fn=24);
+          }
+    }
+  } else if (servo_preset == "STS3215") {
+    // Feetech STS3215 12V 30kg.cm Serial Bus Servo (45.2 x 24.7 x 35.0mm, sx_off = 10.3)
+    bw_s = 45.2; bd_s = 24.7; bh_s = 35.0; sx_s = 10.3;
+    if (show_stator) {
+      difference() {
+        union() {
+          hull() {
+            cube([bw_s - 3, bd_s, bh_s], center=true);
+            cube([bw_s, bd_s - 3, bh_s], center=true);
+          }
+          translate([sx_s, 0, bh_s / 2 + 1.6])
+            cylinder(h=3.2, d=14.0, center=true, $fn=36);
+          translate([sx_s, 0, -bh_s / 2 - 1.2])
+            cylinder(h=2.4, d=10.0, center=true, $fn=28);
+        }
+        for (sx = [-1, 1], sy = [-1, 1])
+          translate([sx * (bw_s / 2 - 3.6), sy * (bd_s / 2 - 3.6), 0])
+            cylinder(h=bh_s + 2, d=2.6, center=true, $fn=18);
+        for (sy = [-1, 1])
+          translate([-bw_s / 2 + 6, sy * 6.5, -bh_s / 2 + 4.5])
+            cube([8.5, 4.2, 5.5], center=true);
+      }
+    }
+    if (show_rotor) {
+      translate([sx_s, 0, bh_s / 2 + 4.0])
+        cylinder(h=4.4, r=3.0, center=true, $fn=24);
+      translate([sx_s, 0, bh_s / 2 + 6.4])
+        rotate([0, 0, initial_deg])
+          sim_servo_horn_geom(
+            horn_style=horn_style,
+            horn_radius=horn_radius,
+            horn_holes=horn_holes,
+            horn_hole_d=horn_hole_d,
+            hub_r=4.2,
+            body_h=bh_s
+          );
+    }
+  } else {
   bw = servo_preset == "SG90" ? 22.6 : servo_preset == "MG995" ? ${mg995.width} : 40.6;
   bd = servo_preset == "SG90" ? 12.2 : servo_preset == "MG995" ? ${mg995.depth} : 19.8;
   bh = servo_preset == "SG90" ? 22.5 : servo_preset == "MG995" ? ${mg995.bodyHeight} : servo_preset == "DS3218" ? 40.5 : 37.5;
@@ -517,6 +605,7 @@ module sim_servo_actuator_impl(
           hub_r=spline_r + 1.2,
           body_h=bh
         );
+  }
   }
 }
 `;
@@ -615,16 +704,61 @@ module sim_electric_motor(
 `,
   },
   {
+    file: 'sim_joint_cyc70.scad', label: '⚡ 工业同轴双摆线关节鼓 (Ø70 FOC)', icon: 'servo', category: 'actuator',
+    dimsHint: 'Ø70×34 同轴零偏置 225:1', defaultZ: 28,
+    summary: '工业机械臂肩/底座同轴零偏置双摆线 FOC 关节模组（12×M3 法兰+5010 无刷罩+6809 同轴输出法兰，旋转轴严格位于中心 0,0）。',
+    source: `use <lib/sim_actuators.scad>
+
+module sim_joint_cyc70(initial_deg=0) {
+  sim_servo_actuator_impl(
+    servo_preset="CYC70", horn_style="disc", horn_radius=24,
+    initial_deg=initial_deg,
+    role=is_undef($sim_part) ? "all" : $sim_part
+  );
+}
+`,
+  },
+  {
+    file: 'sim_joint_cyc52.scad', label: '⚡ 紧凑型同轴摆线关节鼓 (Ø52 FOC)', icon: 'servo', category: 'actuator',
+    dimsHint: 'Ø52×23 同轴零偏置 150:1', defaultZ: 20,
+    summary: '机械臂肘/腕部紧凑型同轴零偏置摆线关节模组（8×M3 法兰+同轴 6×M3 输出盘，旋转轴严格位于中心 0,0）。',
+    source: `use <lib/sim_actuators.scad>
+
+module sim_joint_cyc52(initial_deg=0) {
+  sim_servo_actuator_impl(
+    servo_preset="CYC52", horn_style="disc", horn_radius=18,
+    initial_deg=initial_deg,
+    role=is_undef($sim_part) ? "all" : $sim_part
+  );
+}
+`,
+  },
+  {
+    file: 'sim_servo_sts3215.scad', label: '⚡ 飞特 STS3215 串口总线舵机', icon: 'servo', category: 'actuator',
+    dimsHint: '45.2×24.7×35 · 12V 30kg·cm', defaultZ: 17.5,
+    summary: '飞特 STS3215 12V 30kg·cm 12-bit 磁编码串行总线舵机（带双端同轴支撑轴承台与双 3Pin 总线接口）。',
+    source: `use <lib/sim_actuators.scad>
+
+module sim_servo_sts3215(horn_style="disc", horn_radius=14, horn_holes=2, horn_hole_d=2.2, initial_deg=0) {
+  sim_servo_actuator_impl(
+    servo_preset="STS3215", horn_style=horn_style, horn_radius=horn_radius,
+    horn_holes=horn_holes, horn_hole_d=horn_hole_d, initial_deg=initial_deg,
+    role=is_undef($sim_part) ? "all" : $sim_part
+  );
+}
+`,
+  },
+  {
     file: 'sim_servo_actuator.scad',
     label: '⚡ 仿真舵机模组',
     icon: 'servo',
     category: 'actuator',
-    dimsHint: 'SG90 / MG995 / MG996R / DS3218',
+    dimsHint: 'SG90 / MG996R / DS3218 / STS3215 / CYC70 / CYC52',
     defaultZ: 11.25,
     summary:
-      '可切换 SG90、MG995、MG996R、DS3218，搭配十字、单臂、圆盘或 U 型云台舵盘。仿真时可调目标角度、转动速度和堵转力矩。',
-    source: `// 物理仿真双模态参数化舵机模组
-// servo_preset 可选: "SG90" | "MG995" | "MG996R" | "DS3218"
+      '可切换 SG90、MG995、MG996R、DS3218、STS3215 总线舵机及 CYC70/CYC52 工业同轴零偏置摆线关节模组。仿真时可调目标角度、转动速度和堵转力矩。',
+    source: `// 物理仿真双模态参数化舵机与工业关节模组
+// servo_preset 可选: "SG90" | "MG995" | "MG996R" | "DS3218" | "STS3215" | "CYC70" | "CYC52"
 // horn_style 可选: "cross" | "single" | "disc" | "u_bracket"
 use <lib/sim_actuators.scad>
 
@@ -792,12 +926,20 @@ function isMg995Insert(part: Pick<ScadPlacement, 'file' | 'call'>) {
   return part.file === 'sim_servo_mg995.scad' || /\bsim_servo_mg995\s*\(/.test(part.call);
 }
 
+function industrialJointPresetFor(part: Pick<ScadPlacement, 'file' | 'call'>): 'CYC70' | 'CYC52' | 'STS3215' | null {
+  if (part.file === 'sim_joint_cyc70.scad' || /\bsim_joint_cyc70\s*\(/.test(part.call)) return 'CYC70';
+  if (part.file === 'sim_joint_cyc52.scad' || /\bsim_joint_cyc52\s*\(/.test(part.call)) return 'CYC52';
+  if (part.file === 'sim_servo_sts3215.scad' || /\bsim_servo_sts3215\s*\(/.test(part.call)) return 'STS3215';
+  return null;
+}
+
 /** Checks if a placement is a dual-role actuator (new sim modules OR upgraded built-in servos!). */
 export function isDualRoleActuatorPlacement(part: Pick<ScadPlacement, 'file' | 'call' | 'source' | 'hole'>): boolean {
   if (part.hole) return false;
   if (
     motorInsertFor(part) ||
     isMg995Insert(part) ||
+    industrialJointPresetFor(part) !== null ||
     part.file === 'kit_gearmotor.scad' ||
     part.file === 'sim_electric_motor.scad' ||
     part.file === 'sim_servo_actuator.scad' ||
@@ -957,23 +1099,36 @@ export function extractActuatorAnchors(part: ScadPlacement): SimActuatorAnchors 
   const isLegacySg90 = part.file === 'sg90_servo.scad' || /\bsg90_servo\s*\(/.test(part.call);
 
   const fixedMg995 = isMg995Insert(part);
-  const preset = fixedMg995
-    ? 'MG995'
+  const indPreset = industrialJointPresetFor(part);
+  const preset = indPreset
+    ? indPreset
+    : fixedMg995
+      ? 'MG995'
+      : isLegacyStd
+        ? 'MG996R'
+        : isLegacySg90
+          ? 'SG90'
+          : getStrParam(params, 'servo_preset', 'SG90').toUpperCase();
+  const isCyc70 = preset === 'CYC70';
+  const isCyc52 = preset === 'CYC52';
+  const isCyc = isCyc70 || isCyc52;
+  const isSts3215 = preset === 'STS3215';
+  const hornStyle = isCyc
+    ? 'disc'
     : isLegacyStd
-      ? 'MG996R'
+      ? 'cross'
       : isLegacySg90
-        ? 'SG90'
-        : getStrParam(params, 'servo_preset', 'SG90').toUpperCase();
-  const hornStyle = isLegacyStd
-    ? 'cross'
-    : isLegacySg90
-      ? 'single'
-      : getStrParam(params, 'horn_style', fixedMg995 ? 'single' : 'cross').toLowerCase();
-  const hornRadius = isLegacyStd
-    ? 16
-    : isLegacySg90
-      ? 14
-      : Math.max(8, getNumParam(params, 'horn_radius', 16));
+        ? 'single'
+        : getStrParam(params, 'horn_style', fixedMg995 ? 'single' : isSts3215 ? 'disc' : 'cross').toLowerCase();
+  const hornRadius = isCyc70
+    ? 24
+    : isCyc52
+      ? 18
+      : isLegacyStd
+        ? 16
+        : isLegacySg90
+          ? 14
+          : Math.max(6, getNumParam(params, 'horn_radius', isSts3215 ? 14 : 16));
   const hornHoles = Math.max(1, Math.min(6, Math.floor(getNumParam(params, 'horn_holes', 3))));
   const hornHoleD = Math.max(1.0, getNumParam(params, 'horn_hole_d', 1.8));
   const initDeg = isLegacyStd || isLegacySg90
@@ -983,12 +1138,13 @@ export function extractActuatorAnchors(part: ScadPlacement): SimActuatorAnchors 
   const isSg90 = preset === 'SG90';
   const isDs3218 = preset === 'DS3218';
   const isMg995 = preset === 'MG995';
-  const bw = isSg90 ? 22.6 : isMg995 ? mg995.width : 40.6;
-  const bd = isSg90 ? 12.2 : isMg995 ? mg995.depth : 19.8;
-  const bh = isSg90 ? 22.5 : isDs3218 ? 40.5 : isMg995 ? mg995.bodyHeight : 37.5;
-  const sxOff = isSg90 ? 5.5 : 10.0;
-  const splineR = isSg90 ? 2.4 : 3.0;
-  const hornZ = bh / 2 + (isSg90 ? 5.2 : 7.0);
+  const bw = isCyc70 ? 70.0 : isCyc52 ? 52.0 : isSts3215 ? 45.2 : isSg90 ? 22.6 : isMg995 ? mg995.width : 40.6;
+  const bd = isCyc70 ? 70.0 : isCyc52 ? 52.0 : isSts3215 ? 24.7 : isSg90 ? 12.2 : isMg995 ? mg995.depth : 19.8;
+  const bh = isCyc70 ? 32.0 : isCyc52 ? 23.0 : isSts3215 ? 35.0 : isSg90 ? 22.5 : isDs3218 ? 40.5 : isMg995 ? mg995.bodyHeight : 37.5;
+  // Industrial cycloidal joint drums are 100% coaxial (`sxOff = 0.0`) around local (0, 0, Z)!
+  const sxOff = isCyc ? 0.0 : isSts3215 ? 10.3 : isSg90 ? 5.5 : 10.0;
+  const splineR = isCyc ? 4.0 : isSg90 ? 2.4 : 3.0;
+  const hornZ = isCyc ? (bh / 2 + 2.2) : isSts3215 ? (bh / 2 + 6.4) : (bh / 2 + (isSg90 ? 5.2 : 7.0));
 
   const pivotWorld = scadLocalPointToThreeWorld([sxOff, 0, bh / 2 + 2.0], part);
   // Upward shaft vector in Three.js world space:
@@ -1045,13 +1201,19 @@ export function extractActuatorAnchors(part: ScadPlacement): SimActuatorAnchors 
     }
   }
 
-  const presetLabel = isSg90
-    ? 'SG90 9g微型舵机'
-    : isDs3218
-      ? 'DS3218 20kg双轴云台舵机'
-      : isMg995 ? 'MG995 金属齿轮舵机' : 'MG996R 标准金属舵机';
-  const defaultStallKgCm = isSg90 ? 1.8 : isDs3218 ? 20.0 : isMg995 ? 10.0 : 11.0;
-  const defaultSlewDegS = isSg90 ? 500 : isDs3218 ? 380 : isMg995 ? 375 : 420;
+  const presetLabel = isCyc70
+    ? 'CYC70 Ø70mm 225:1 同轴双摆线关节模组'
+    : isCyc52
+      ? 'CYC52 Ø52mm 150:1 同轴摆线关节模组'
+      : isSts3215
+        ? 'STS3215 30kg·cm 串口总线舵机'
+        : isSg90
+          ? 'SG90 9g微型舵机'
+          : isDs3218
+            ? 'DS3218 20kg双轴云台舵机'
+            : isMg995 ? 'MG995 金属齿轮舵机' : 'MG996R 标准金属舵机';
+  const defaultStallKgCm = isCyc70 ? 65.0 : isCyc52 ? 42.0 : isSts3215 ? 30.0 : isSg90 ? 1.8 : isDs3218 ? 20.0 : isMg995 ? 10.0 : 11.0;
+  const defaultSlewDegS = isCyc70 ? 320 : isCyc52 ? 360 : isSts3215 ? 360 : isSg90 ? 500 : isDs3218 ? 380 : isMg995 ? 375 : 420;
 
   return {
     placementId: part.id,

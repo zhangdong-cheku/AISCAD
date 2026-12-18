@@ -833,10 +833,15 @@ export function buildSimAssemblyGraph(
         }
         if(box.min.distanceTo(bodyGeom.localBoxMm.min)>.02 || box.max.distanceTo(bodyGeom.localBoxMm.max)>.02)
           throw Error('碰撞面与渲染尺寸不一致，请检查零件变换 · '+part.label);
+      } else if (!bodyNode.toothProfile && !bodyNode.sphereRadius) {
+        // Decompose any prismatic/stepped concave part in `concaveIds` (custom cycloid disks, 16-pin flanged housings, recessed trays, rings)
+        const decomposed = prisms(bodyGeom);
+        if (decomposed.length) {
+          bodyNode.pieces = decomposed;
+        } else if (['rt_internal.scad','rt_cycloid.scad','rt_pin_housing.scad','rt_roller_ring.scad','rt_journal_plate.scad'].includes(part.file)) {
+          throw Error('无法分解接触面 · '+part.label);
+        }
       }
-      if (['rt_internal.scad','rt_cycloid.scad','rt_pin_housing.scad','rt_roller_ring.scad','rt_journal_plate.scad'].includes(part.file))
-        bodyNode.pieces=prisms(bodyGeom);
-      if (bodyNode.pieces && !bodyNode.pieces.length) throw Error('无法分解接触面 · '+part.label);
     }
     nodes.push(bodyNode);
     nodeById.set(bodyNode.nodeId, bodyNode);
@@ -1134,16 +1139,32 @@ export function buildSimAssemblyGraph(
     });
   }
 
-  // Resolve after welding. A motor may span two rigid bodies, an ordinary part one.
+  // Resolve after welding. Supports role-qualified IDs (`motor::rotor`, `motor::stator`) and prevents
+  // unqualified dual-role motor IDs from accidentally suppressing grounded concave housings welded to stator.
   if (simCase.disabledCollisionPairs?.length) {
-    const byPlacement = new Map<string, Set<SimRigidCluster>>();
-    for (const cluster of clusters) for (const member of cluster.members) {
-      const set = byPlacement.get(member.placementId) ?? new Set();
-      set.add(cluster);
-      byPlacement.set(member.placementId, set);
+    const byKey = new Map<string, Set<SimRigidCluster>>();
+    const concaveSet = new Set(simCase.concaveIds);
+    for (const cluster of clusters) {
+      for (const member of cluster.members) {
+        for (const k of [member.placementId, member.nodeId]) {
+          const set = byKey.get(k) ?? new Set();
+          set.add(cluster);
+          byKey.set(k, set);
+        }
+      }
     }
+    const resolveClusters = (id: string, otherId: string): Set<SimRigidCluster> => {
+      if (id.includes('::') || !actuatorIds.has(id)) return byKey.get(id) ?? new Set();
+      // If `otherId` is an active concave meshing gear/cycloid, never disable a grounded concave housing
+      // welded to `id::stator` unless `id::stator` or that housing was explicitly specified!
+      if (concaveSet.has(otherId)) {
+        const rotorSet = byKey.get(`${id}::rotor`);
+        if (rotorSet?.size) return rotorSet;
+      }
+      return byKey.get(id) ?? new Set();
+    };
     for (const [idA, idB] of simCase.disabledCollisionPairs) {
-      for (const a of byPlacement.get(idA) ?? []) for (const b of byPlacement.get(idB) ?? []) {
+      for (const a of resolveClusters(idA, idB)) for (const b of resolveClusters(idB, idA)) {
         if (a === b || (a.grounded && b.grounded)) continue;
         const [first,second] = a.clusterId < b.clusterId ? [a,b] : [b,a];
         const list = first.excludeContactsWith ??= [];

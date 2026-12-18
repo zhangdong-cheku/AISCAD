@@ -145,11 +145,28 @@ export interface SimTimelineDef {
 
 export type SimConcaveMode = 'auto' | 'convex' | 'vhacd';
 
+export type SimGripperMode = 'magnetic' | 'pinch';
+
 export interface SimGripperDef {
   toolId: string;
+  /** 'magnetic' (top-down pickup) or 'pinch' (3D multi-jaw / multi-finger lateral clamping in any orientation). */
+  mode?: SimGripperMode;
+  /** Opposing jaw or finger placement IDs for 3D pinch-grasp centroid & span closure detection. */
+  jawIds?: string[];
   gapMm: number;
   toleranceMm: number;
   targets: {partId:string; goalId?:string}[];
+}
+
+export interface SimCameraConfig {
+  /** Optional dynamic part ID for smooth horizontal XZ camera follow (e.g. mobile AGV chassis). */
+  followPartId?: string;
+  /** Optional initial camera azimuth in degrees around vertical Y-up axis. */
+  azimuthDeg?: number;
+  /** Optional initial camera elevation in degrees above horizon (5..85). */
+  elevationDeg?: number;
+  /** Optional distance multiplier relative to current scene orbit radius (0.4..3.0). */
+  distanceScale?: number;
 }
 
 export type SimForceWaveform = 'constant' | 'sine' | 'pulse' | 'ramp';
@@ -270,6 +287,8 @@ export interface SimCase {
   probes?: SimProbeDef[];
   /** Optional physics solver tuning parameters. */
   solver?: SimSolverOptions;
+  /** Optional viewport camera framing and mobile-robot follow target. */
+  camera?: SimCameraConfig;
   timeline?: SimTimelineDef;
   /** Preserved vendor / custom simulation extensions. */
   extensions?: Record<string, unknown>;
@@ -554,8 +573,17 @@ export function readSimCase(value: unknown): SimCase | undefined {
       if(!t || typeof t.partId!=='string' || !t.partId || t.partId===item.toolId || targets.some(a=>a.partId===t.partId))continue;
       targets.push({partId:t.partId,goalId:typeof t.goalId==='string' && t.goalId!==t.partId?t.goalId:undefined});
     }
-    grippers.push({toolId:item.toolId,targets,gapMm:isFiniteNum(item.gapMm)?clamp(item.gapMm,0,20):2,
-      toleranceMm:isFiniteNum(item.toleranceMm)?clamp(item.toleranceMm,.1,100):5});
+    const jawIds = readStringArray(item.jawIds, 8).filter(id => id !== item.toolId);
+    const mode: SimGripperMode | undefined =
+      item.mode === 'pinch' || item.mode === 'magnetic' ? item.mode : jawIds.length >= 2 ? 'pinch' : undefined;
+    grippers.push({
+      toolId: item.toolId,
+      ...(mode ? { mode } : {}),
+      ...(jawIds.length ? { jawIds } : {}),
+      targets,
+      gapMm: isFiniteNum(item.gapMm) ? clamp(item.gapMm, 0, 120) : 2,
+      toleranceMm: isFiniteNum(item.toleranceMm) ? clamp(item.toleranceMm, 0.1, 160) : 5,
+    });
   }
 
   const forces: SimExternalForce[] = [];
@@ -710,6 +738,17 @@ export function readSimCase(value: unknown): SimCase | undefined {
     if (Object.keys(next).length > 0) solver = next;
   }
 
+  let camera: SimCameraConfig | undefined;
+  if (raw.camera && typeof raw.camera === 'object' && !Array.isArray(raw.camera)) {
+    const c = raw.camera as Record<string, unknown>;
+    const nextCam: SimCameraConfig = {};
+    if (typeof c.followPartId === 'string' && c.followPartId.trim()) nextCam.followPartId = c.followPartId.trim();
+    if (isFiniteNum(c.azimuthDeg)) nextCam.azimuthDeg = clamp(c.azimuthDeg, -360, 360);
+    if (isFiniteNum(c.elevationDeg)) nextCam.elevationDeg = clamp(c.elevationDeg, 5, 85);
+    if (isFiniteNum(c.distanceScale)) nextCam.distanceScale = clamp(c.distanceScale, 0.4, 3.0);
+    if (Object.keys(nextCam).length > 0) camera = nextCam;
+  }
+
   const extensions = readExtensionsObject(raw.extensions, 5);
 
   return {
@@ -742,6 +781,7 @@ export function readSimCase(value: unknown): SimCase | undefined {
     ...(Object.keys(partMaterials).length ? { partMaterials } : {}),
     ...(probes.length ? { probes } : {}),
     ...(solver ? { solver } : {}),
+    ...(camera ? { camera } : {}),
     ...(timeline ? { timeline } : {}),
     ...(extensions ? { extensions } : {}),
   };

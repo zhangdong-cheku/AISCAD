@@ -16,6 +16,7 @@ const pack = await build({
       export * from './femSolver';
       export * from './femViewportOverlay';
       export * from './simCase';
+      export * from './simActuatorParts';
       export * from './simulationSuite';
       export * from './model';
       export * from './scadzProject';
@@ -36,6 +37,7 @@ const {
   readFemCase,
   buildFemViewportOverlayGroup,
   readSimCase,
+  extractActuatorAnchors,
   evaluateExternalForceFactor,
   ENGINEERING_MATERIALS,
   buildScadzArchive,
@@ -498,4 +500,64 @@ function boxPositions(wx, wy, wz, cx = 0, cy = 0, cz = 0) {
   assert.equal(d.extensions?.projectOwner, 'OpenSCAD2027-QA');
 }
 
-console.log('PASS: FEM strength patch tests (pressure/torque/point/rollers/thermal/gravity), Rapier forces/springs/materials, and extensible SCADZ multi-physics round-trip');
+// ---------------------------------------------------------------------------
+// 5. v0.3.0 Industrial Coaxial Actuators (CYC70/CYC52/STS3215), 3D Pinch Grippers & Camera Follow
+// ---------------------------------------------------------------------------
+{
+  const cyc70Anchors = extractActuatorAnchors({
+    id: 'j1_cyc',
+    file: 'sim_joint_cyc70.scad',
+    label: 'J1 CYC70',
+    call: 'sim_joint_cyc70();',
+    source: '',
+    x: 10,
+    y: -20,
+    z: 30,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+    color: '#1e293b',
+  });
+  assert.ok(cyc70Anchors, 'Extracts CYC70 industrial joint anchors');
+  // Zero-offset coaxial check: X_three = 10, Z_three = -20 (exact 0.0mm lateral offset!)
+  assert.ok(Math.abs(cyc70Anchors.pivotWorld.x - 10) < 1e-6 && Math.abs(cyc70Anchors.pivotWorld.z + 20) < 1e-6);
+  assert.equal(cyc70Anchors.defaultConfig.kind, 'servo');
+  assert.equal(cyc70Anchors.defaultConfig.stallTorqueKgCm, 65);
+
+  const stsAnchors = extractActuatorAnchors({
+    id: 'id2_sts',
+    file: 'sim_servo_sts3215.scad',
+    label: 'STS3215',
+    call: 'sim_servo_sts3215();',
+    source: '',
+    x: 0,
+    y: 0,
+    z: 0,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+    color: '#0f172a',
+  });
+  assert.ok(stsAnchors && Math.abs(stsAnchors.pivotWorld.x - 10.3) < 1e-5);
+  assert.equal(stsAnchors.defaultConfig.stallTorqueKgCm, 30);
+
+  const sc3 = readSimCase({
+    grippers: [
+      {
+        toolId: 'gripper_frame',
+        mode: 'pinch',
+        jawIds: ['jaw_l', 'jaw_r'],
+        gapMm: 64,
+        toleranceMm: 48,
+        targets: [{ partId: 'rod_target', goalId: 'goal_tray' }],
+      },
+    ],
+    camera: { followPartId: 'agv_chassis', azimuthDeg: 38, elevationDeg: 28, distanceScale: 1.05 },
+  });
+  assert.equal(sc3.grippers[0].mode, 'pinch');
+  assert.deepEqual(sc3.grippers[0].jawIds, ['jaw_l', 'jaw_r']);
+  assert.equal(sc3.grippers[0].gapMm, 64);
+  assert.equal(sc3.camera.followPartId, 'agv_chassis');
+}
+
+console.log('PASS: FEM strength patch tests, v0.3.0 industrial coaxial actuators & 3D pinch grippers, and extensible SCADZ multi-physics round-trip');

@@ -99,6 +99,8 @@ export interface UseCadPhysicsSimulationParams {
   placements: readonly ScadPlacement[];
   customParts: readonly ScadFile[];
   sceneRef: React.MutableRefObject<THREE.Scene | null>;
+  cameraRef?: React.MutableRefObject<THREE.PerspectiveCamera | null>;
+  controlsRef?: React.MutableRefObject<{ target: THREE.Vector3; update: () => void } | null>;
   proxyRef: React.MutableRefObject<THREE.Group | null>;
   solidRef: React.MutableRefObject<THREE.Mesh | null>;
   rendererRef: React.MutableRefObject<THREE.WebGLRenderer | null>;
@@ -116,6 +118,8 @@ export function useCadPhysicsSimulation({
   placements,
   customParts,
   sceneRef,
+  cameraRef,
+  controlsRef,
   proxyRef,
   solidRef,
   rendererRef,
@@ -532,6 +536,36 @@ export function useCadPhysicsSimulation({
         120000
       );
 
+      let followPrevPos: THREE.Vector3 | null = null;
+      const applyInitialCameraView = () => {
+        const camCfg = activeCase.camera;
+        const cam = cameraRef?.current;
+        const ctrl = controlsRef?.current;
+        if (!camCfg || !cam || !ctrl) return;
+        if (
+          camCfg.azimuthDeg === undefined &&
+          camCfg.elevationDeg === undefined &&
+          camCfg.distanceScale === undefined
+        ) {
+          return;
+        }
+        const offset = cam.position.clone().sub(ctrl.target);
+        const curRadius = Math.max(40, offset.length());
+        const radius = curRadius * (camCfg.distanceScale ?? 1.0);
+        const curEl = Math.asin(THREE.MathUtils.clamp(offset.y / curRadius, -0.98, 0.98));
+        const curAz = Math.atan2(offset.x, offset.z);
+        const el =
+          camCfg.elevationDeg !== undefined ? THREE.MathUtils.degToRad(camCfg.elevationDeg) : curEl;
+        const az =
+          camCfg.azimuthDeg !== undefined ? THREE.MathUtils.degToRad(camCfg.azimuthDeg) : curAz;
+        cam.position.set(
+          ctrl.target.x + radius * Math.cos(el) * Math.sin(az),
+          ctrl.target.y + radius * Math.sin(el),
+          ctrl.target.z + radius * Math.cos(el) * Math.cos(az)
+        );
+        ctrl.update();
+      };
+
       worker.onmessage = (ev: MessageEvent<SimWorkerEvent>) => {
         if (session !== generation.current || worker !== workerRef.current) return;
         const msg = ev.data;
@@ -539,6 +573,7 @@ export function useCadPhysicsSimulation({
           nodeOrderRef.current = msg.nodeOrder;
           setEngine(msg.engine ?? 'Rapier3D');
           clearBuildTimer();
+          applyInitialCameraView();
           changeState(msg.playing ? 'playing' : 'paused');
           onStatus(`物理仿真已启动：${builtGraph.summaryText} (构建耗时 ${msg.buildMs} ms)`);
           onConsole(
@@ -653,6 +688,24 @@ export function useCadPhysicsSimulation({
             const b = i * 7;
             m.position.set(poses[b], poses[b + 1], poses[b + 2]);
             m.quaternion.set(poses[b + 3], poses[b + 4], poses[b + 5], poses[b + 6]);
+          }
+          const followId = activeCase.camera?.followPartId;
+          if (followId && cameraRef?.current && controlsRef?.current) {
+            const fm = meshes.get(followId) ?? meshes.get(`${followId}::stator`);
+            if (fm) {
+              if (followPrevPos) {
+                const dx = fm.position.x - followPrevPos.x;
+                const dz = fm.position.z - followPrevPos.z;
+                if (Math.abs(dx) < 200 && Math.abs(dz) < 200) {
+                  controlsRef.current.target.x += dx;
+                  controlsRef.current.target.z += dz;
+                  cameraRef.current.position.x += dx;
+                  cameraRef.current.position.z += dz;
+                  controlsRef.current.update();
+                }
+              }
+              followPrevPos = fm.position.clone();
+            }
           }
           invalidateViewportRef.current?.();
 
