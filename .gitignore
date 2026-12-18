@@ -1,0 +1,23 @@
+# Build outputs & dependencies
+studio/node_modules/
+studio/dist/
+AISCAD.exe
+AISCAD.pdb
+OpenSCADGreen.exe
+src/OpenScadGreen/AppInfo.Version.g.cs
+
+# Heavy external/portable runtime & local user data
+runtime/
+models/
+data/
+!data/.gitkeep
+
+# Pre-built portable executable archives (> 100 MB uploaded via GitHub Releases; kept locally in releases/)
+releases/*.zip
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+tests/_*

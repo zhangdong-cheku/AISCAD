@@ -1,0 +1,36 @@
+MIT License
+
+Copyright (c) 2026 MOOC2.AI (墨刻具身工场 · 张工的车库)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+Third-Party Runtime & Library Notice / 第三方开源组件说明
+-------------------------------------------------------------------------------
+The MIT License above applies to all original AISCAD source code in this
+repository (`src/OpenScadGreen/`, `studio/`, `.scadz` archive tooling, AI CAD
+synthesis/audit pipeline, and build/test scripts).
+
+Pre-built portable packages in `releases/` bundle unmodified standalone
+third-party open-source runtime components invoked out-of-process or via
+standard runtime interfaces (such as OpenSCAD CLI under GPL-2.0-or-later,
+llama.cpp under MIT, MuJoCo under Apache-2.0, Three.js / React under MIT,
+BOSL2 under BSD-2-Clause, and MCAD under LGPL-2.1). Each third-party component
+retains its respective open-source license; full license texts and source links
+are provided in `THIRD_PARTY_NOTICES.txt` and `licenses/`.

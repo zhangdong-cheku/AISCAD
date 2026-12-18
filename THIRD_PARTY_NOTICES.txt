@@ -1,0 +1,94 @@
+================================================================================
+AISCAD 0.2.0 — 第三方开源软件声明与许可证清单 (THIRD-PARTY NOTICES)
+出品：墨刻具身工场 · 张工的车库 (https://mooc2.ai)
+================================================================================
+
+AISCAD 是一款面向参数化三维设计、多零件拆装、具身机构仿真与工程教学的现代建模工作台。
+本软件为墨刻具身工场独立研发产品（原 OpenSCAD 绿色版 2.0 的后继产品），并非 OpenSCAD 官方项目发布版，亦未主张任何上游项目的官方背书。
+
+本分发包中包含或调用了以下遵循各自开源许可证的独立第三方组件与资源库，谨向各开源社区作者致谢：
+
+--------------------------------------------------------------------------------
+1. OpenSCAD 几何求值引擎 (runtime/OpenSCAD/openscad.com, openscad.exe 及 openscad.wasm)
+--------------------------------------------------------------------------------
+- 许可证：GNU General Public License v2.0 or later (GPL-2.0+)
+- 上游项目：https://openscad.org / https://github.com/openscad/openscad
+- 说明：AISCAD 桌面端以独立子进程命令行方式调用随包分发的未修改 OpenSCAD 引擎执行 `.scad` 参数化几何与 Manifold 布尔运算；兼容模式使用官方开源构建的 `openscad.wasm`。
+- 源代码获取声明：根据 GPL-2.0 第 3 条，您可直接从上述上游仓库获取对应版本 (OpenSCAD 2026.09.29 / 2026.10.25) 的完整源代码，亦可通过 https://mooc2.ai 联系墨刻具身工场索取本分发包所对应的完整引擎源码包副本（有效期自本次分发之日起不少于三年）。
+
+--------------------------------------------------------------------------------
+2. Manifold 几何布尔内核 (内嵌于 OpenSCAD 引擎)
+--------------------------------------------------------------------------------
+- 许可证：Apache License 2.0
+- 上游项目：https://github.com/elalish/manifold
+- Copyright (c) Emmett Lalish and Manifold contributors.
+
+--------------------------------------------------------------------------------
+3. OpenSCAD 标准扩展库：BOSL2 与 MCAD
+--------------------------------------------------------------------------------
+- BOSL2 (The Belfry OpenScad Library v2, runtime/OpenSCAD/libraries/BOSL2)
+  - 许可证：BSD 2-Clause "Simplified" License
+  - Copyright (c) 2017-2026 Revar Desmera and BOSL2 contributors.
+  - https://github.com/BelfrySCAD/BOSL2
+
+- MCAD (OpenSCAD Mechanical CAD Library, runtime/OpenSCAD/libraries/MCAD)
+  - 许可证：GNU Lesser General Public License v2.1 (LGPL-2.1)
+  - https://github.com/openscad/MCAD
+
+--------------------------------------------------------------------------------
+4. Liberation 字体族 (runtime/OpenSCAD/fonts/Liberation-2.00.1)
+--------------------------------------------------------------------------------
+- 许可证：SIL Open Font License 1.1 (OFL-1.1)
+- Copyright (c) Red Hat, Inc.
+
+--------------------------------------------------------------------------------
+5. 物理仿真引擎：MuJoCo 与 Dimforge Rapier3D
+--------------------------------------------------------------------------------
+- MuJoCo (@mujoco/mujoco 4.1.0)
+  - 许可证：Apache License 2.0
+  - Copyright (c) Google DeepMind.
+  - https://github.com/google-deepmind/mujoco
+
+- Rapier3D (@dimforge/rapier3d-compat 0.21.0)
+  - 许可证：Apache License 2.0
+  - Copyright (c) Dimforge.
+  - https://github.com/dimforge/rapier
+
+--------------------------------------------------------------------------------
+6. 工作台前端基础库 (Three.js, Monaco Editor, React, Lucide, Babel Parser)
+--------------------------------------------------------------------------------
+- Three.js (MIT License) — Copyright (c) 2010-2026 three.js authors.
+- Monaco Editor & @monaco-editor/react (MIT License) — Copyright (c) Microsoft Corporation.
+- React & React DOM (MIT License) — Copyright (c) Meta Platforms, Inc. and affiliates.
+- Lucide Icons (ISC License) — Copyright (c) Lucide Contributors.
+- @babel/parser (MIT License) — Copyright (c) Sebastian McKenzie and Babel Contributors.
+
+--------------------------------------------------------------------------------
+7. 本地推理运行时：llama.cpp / ggml (runtime/ai/llama-server.exe 等)
+--------------------------------------------------------------------------------
+- 许可证：MIT License
+- Copyright (c) 2023-2026 Georgi Gerganov and ggml/llama.cpp contributors.
+- https://github.com/ggml-org/llama.cpp
+
+--------------------------------------------------------------------------------
+8. Microsoft Edge WebView2 Loader (runtime/webview2/*/WebView2Loader.dll)
+--------------------------------------------------------------------------------
+- 许可证：Microsoft WebView2 SDK Redistribution License (BSD-style redistributable)
+- Copyright (c) Microsoft Corporation.
+
+--------------------------------------------------------------------------------
+9. Mesa 3D / LLVM 软件光栅组件 (如随包提供 opengl32.dll / libgallium_wgl.dll / libLLVM)
+--------------------------------------------------------------------------------
+- Mesa 3D：MIT License — Copyright (c) Brian Paul, Mesa 3D contributors.
+- LLVM：Apache License 2.0 with LLVM Exceptions — Copyright (c) LLVM Project.
+
+--------------------------------------------------------------------------------
+10. Polyfork 低多边形零件资产 (内置零件库 Polyfork 分类)
+--------------------------------------------------------------------------------
+- 许可证：Creative Commons Attribution 4.0 International (CC BY 4.0)
+- 来源与署名：Polyfork (https://polyfork.dev)，已转换为参数化 OpenSCAD 多面体模块并在各模块注释中保留原始资产链接与修改说明。
+
+--------------------------------------------------------------------------------
+11. 可选离线大模型权重说明 (Nanbeige4.3-3B)
+--------------------------------------------------------------------------------
+- 标准精简发布包默认不捆绑大模型权重文件 (`.gguf`)。用户自行下载或挂载的权重文件受该模型原始发布方许可证约束，请在商业使用或二次分发前核实对应模型卡许可条款。

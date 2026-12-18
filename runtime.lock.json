@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.1",
+  "runtimeJunctionTarget": "H:\\ZDDISK2027\\aiscad-work\\runtime",
+  "binaries": [
+    {
+      "path": "runtime/OpenSCAD/openscad.com",
+      "bytes": 136403,
+      "sha256": "ed28d44b4313394c6b973a466f8d5f249e9e10c74ee68f52ffab332dfa676def"
+    },
+    {
+      "path": "runtime/OpenSCAD/openscad.exe",
+      "bytes": 204847630,
+      "sha256": "851e3456dd125df0e043229f7142c4ef60a87b62de2addd15fd6dbb18b7ed594"
+    },
+    {
+      "path": "runtime/webview2/x64/WebView2Loader.dll",
+      "bytes": 194912,
+      "sha256": "d3fce90bdeecb08596e377dea6a316354dd8949e32ff09b89d51be00c14e21b6"
+    },
+    {
+      "path": "runtime/webview2/x86/WebView2Loader.dll",
+      "bytes": 155528,
+      "sha256": "1d348d3c0a5cb0d985389b68a0fd9bf966c2aed65f5e44bbc0233739b7a57f9e"
+    },
+    {
+      "path": "runtime/ai/llama-server.exe",
+      "bytes": 10240,
+      "sha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9"
+    },
+    {
+      "path": "runtime/ai/llama-server-impl.dll",
+      "bytes": 10194432,
+      "sha256": "a8ab4e81483359fd9a684af64518026caf326c4ed0afbf67f36d6753b15b2a33"
+    },
+    {
+      "path": "runtime/ai/llama.dll",
+      "bytes": 4367872,
+      "sha256": "487bdf111f932819f892907f4b66c0dac21a4bb8380374ed1f42b931cecd10c2"
+    },
+    {
+      "path": "runtime/ai/mtmd.dll",
+      "bytes": 3096064,
+      "sha256": "6567296e0f8560075027600ba4c76231148f07d2bcc4d29941b0c12c099bde88"
+    },
+    {
+      "path": "runtime/ai/ggml.dll",
+      "bytes": 78848,
+      "sha256": "5287c4d70ff6b95af6fa4404657f4ecd703090b22d37edf84c3cb03860239a55"
+    },
+    {
+      "path": "runtime/ai/ggml-base.dll",
+      "bytes": 857600,
+      "sha256": "98b61e5f1fa447c1805d7599ab1ddcccd70251c82079d5c3f27f7fbef0a7cac9"
+    },
+    {
+      "path": "runtime/ai/ggml-vulkan.dll",
+      "bytes": 44141568,
+      "sha256": "8d253880afd92677c8c51629a5bfaf5f6bf6be96571d9a4f39738b43f97f067c"
+    }
+  ],
+  "externalModels": [
+    {
+      "fileName": "Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf",
+      "bytes": 513918176,
+      "sha256": "f6973fb3f00262bf5af11c53a8883038ceecdef25dcd275970edb272fdd00b85",
+      "sourceUrl": "https://modelscope.cn/models/Nanbeige/"
+    },
+    {
+      "fileName": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "bytes": 2793675360,
+      "sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
+      "sourceUrl": "https://modelscope.cn/models/Nanbeige/"
+    }
+  ]
+}

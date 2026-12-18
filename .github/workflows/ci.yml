@@ -1,0 +1,48 @@
+name: AISCAD Build & Typecheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Install Studio dependencies
+        working-directory: studio
+        run: npm ci
+
+      - name: Frontend strict TypeScript check & production build
+        working-directory: studio
+        run: npm run build
+
+      - name: Verify main entry JS bundle budget (<= 700 KiB)
+        shell: pwsh
+        run: |
+          $main = Get-ChildItem studio/dist/assets/index-*.js | Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $main) { throw "Missing studio/dist/assets/index-*.js" }
+          $kib = [math]::Round($main.Length / 1024.0, 1)
+          Write-Host "Main chunk $($main.Name) = $kib KiB"
+          if ($kib -gt 700.0) { throw "Main chunk $kib KiB exceeds 700 KiB budget" }
+
+      - name: Compile .NET Framework 4.0 C# Desktop Host (AISCAD.exe)
+        shell: powershell
+        run: .\build-net4.ps1
+
+      - name: Run deterministic Studio & OpenSCAD constant unit tests
+        run: |
+          node tests/verify_studio.mjs
+          node tests/verify_scad_constants.mjs
+          node tests/verify_fem_and_sim_extensions.mjs

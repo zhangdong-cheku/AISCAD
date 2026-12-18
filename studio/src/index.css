@@ -1,0 +1,242 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --scad-chrome: #ebede8;
+  --scad-chrome-alt: #e1e4dd;
+  --scad-panel: #f6f6f2;
+  --scad-panel-alt: #efefe9;
+  --scad-border: #c5c9be;
+  --scad-border-strong: #9fa596;
+  --scad-ink: #1f2429;
+  --scad-muted: #5a636d;
+  --scad-accent: #c48d08;
+  --scad-accent-soft: #fdf2cc;
+  --scad-olive: #6e8f2e;
+}
+
+.bg-scad-chrome { background-color: var(--scad-chrome); }
+.bg-scad-chrome-alt { background-color: var(--scad-chrome-alt); }
+.bg-scad-panel { background-color: var(--scad-panel); }
+.bg-scad-panel-alt { background-color: var(--scad-panel-alt); }
+.border-scad-border { border-color: var(--scad-border); }
+.text-scad-ink { color: var(--scad-ink); }
+.text-scad-muted { color: var(--scad-muted); }
+
+/* OpenSCAD light classic theme harmonizer for legacy sub-panels (FEM, Sketch, Measurement, ViewportTools) */
+.scad-theme-classic aside .bg-slate-950,
+.scad-theme-classic aside .bg-slate-950\/95,
+.scad-theme-classic aside .bg-slate-950\/90,
+.scad-theme-classic aside .bg-slate-950\/80,
+.scad-theme-classic aside .bg-slate-950\/70,
+.scad-theme-classic aside .bg-slate-950\/60 {
+  background-color: #ffffff;
+}
+.scad-theme-classic aside .bg-slate-900,
+.scad-theme-classic aside .bg-slate-900\/50 {
+  background-color: #f3f4ef;
+}
+.scad-theme-classic aside .bg-slate-800 {
+  background-color: #e4e7df;
+}
+.scad-theme-classic aside .border-slate-800,
+.scad-theme-classic aside .border-slate-700,
+.scad-theme-classic aside .border-slate-700\/80 {
+  border-color: #c8ccc0;
+}
+.scad-theme-classic aside .text-slate-100,
+.scad-theme-classic aside .text-slate-200 {
+  color: #1f2429;
+}
+.scad-theme-classic aside .text-slate-300 {
+  color: #3a434c;
+}
+.scad-theme-classic aside .text-slate-400,
+.scad-theme-classic aside .text-slate-500 {
+  color: #5d6670;
+}
+.scad-theme-classic aside .hover\:bg-slate-800:hover,
+.scad-theme-classic aside .hover\:bg-slate-700:hover {
+  background-color: #dde2d6;
+}
+.scad-theme-classic aside .hover\:text-slate-200:hover,
+.scad-theme-classic aside .hover\:text-slate-100:hover {
+  color: #111827;
+}
+.scad-theme-classic aside .text-emerald-400,
+.scad-theme-classic aside .text-emerald-300 {
+  color: #4f7719;
+}
+.scad-theme-classic aside .text-sky-300,
+.scad-theme-classic aside .text-sky-200 {
+  color: #1d5fa7;
+}
+.scad-theme-classic aside .text-amber-300,
+.scad-theme-classic aside .text-amber-200 {
+  color: #9a6700;
+}
+.scad-theme-classic aside .text-cyan-200,
+.scad-theme-classic aside .text-cyan-300 {
+  color: #0e7490;
+}
+.scad-theme-classic aside .hover\:border-emerald-400:hover {
+  border-color: #c48d08;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 128, 116, 0.42);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(90, 98, 86, 0.72);
+}
+
+@keyframes agyTooltipPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes agyToastEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+@keyframes agyWireFlow {
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.agy-tooltip-enter {
+  animation: agyTooltipPop 130ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.agy-toast-enter {
+  animation: agyToastEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.agy-wire-flow {
+  animation: agyWireFlow 0.75s linear infinite;
+}
+
+.glass-dock {
+  background: rgba(246, 246, 240, 0.94);
+  border: 1px solid rgba(178, 184, 168, 0.95);
+  color: #1f2429;
+  box-shadow: 0 4px 14px -4px rgba(24, 30, 20, 0.16);
+  contain: layout style;
+}
+
+.glass-dock-dark {
+  background: rgba(24, 28, 34, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  box-shadow: 0 8px 24px -6px rgba(2, 6, 23, 0.45);
+  contain: layout style;
+}
+
+.dbg-bp-glyph {
+  background: #ef4444;
+  border-radius: 50%;
+  width: 10px !important;
+  height: 10px !important;
+  margin: 6px 0 0 6px;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+}
+.dbg-current-line {
+  background: rgba(250, 204, 21, 0.28);
+  outline: 1px solid rgba(202, 138, 4, 0.55);
+}
+.dbg-current-glyph {
+  width: 0 !important;
+  height: 0 !important;
+  margin: 4px 0 0 14px;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 9px solid #ca8a04;
+}
+
+/* Keep floating menus outside the toolbar's clipping region. */
+.m2-studio-subbar { flex-wrap: wrap; height: auto; min-height: 40px; padding-block: 5px; }
+.studio-dock-toggle {
+  width: 26px; height: 28px; display: grid; place-items: center;
+  color: #526058; border: 1px solid #c7c9be; border-radius: 4px; background: white;
+}
+.studio-dock-toggle[aria-pressed=true] { color: #176453; background: #e4f5ed; border-color: #9ccbb3; }
+.studio-dock-toggle span { width: 14px; height: 12px; border: 1px solid; border-left-width: 5px; border-radius: 2px; }
+.studio-dock-toggle.dock-right span { transform: rotate(180deg); }
+.studio-dock-toggle:hover { border-color: currentColor; }
+.sim-transport {
+  position: sticky; top: -10px; z-index: 4; background: white;
+  padding: 9px 0; border-bottom: 1px solid #d3e5de;
+}
+.sim-transport > div + div { margin-top: 9px; }
+.sim-transport button { min-height: 29px; white-space: nowrap; }
+.sim-options { border: 1px solid #d9ded6; border-radius: 6px; background: #fafbf8; }
+.sim-options summary, .ai-disclosure summary { cursor: pointer; font-weight: 600; padding: 8px; }
+.sim-options summary { color: #31483e; }
+.sim-options summary span { float: right; overflow: hidden; max-width: 59%; text-overflow: ellipsis;
+  white-space: nowrap; font-weight: 400; color: #576761; font-size: 11px; }
+.sim-options > p { padding: 0 8px 6px; color: #775411; font-size: 11px; }
+.sim-options [disabled] { opacity: .6; }
+.ai-disclosure { background: #f4f6f9; color: #435773; border: 1px solid #dfe6ee; font-size: 12px; border-radius: 8px; }
+.ai-disclosure summary:hover { color: #1462a2; }
+.scad-theme-classic :is(button,summary,select):focus-visible { outline: 2px solid #138272; outline-offset: 2px; }
+@media (max-width: 1180px) {
+  .m2-studio-subbar { gap: 4px; padding-inline: 6px; }
+  .m2-studio-subbar > input { width: 110px; }
+  .m2-studio-subbar > button { padding-inline: 6px; }
+  .oscad-light-subpanels { padding: 6px; }
+  .sim-transport { top: -6px; }
+}
+@media (max-height: 700px) {
+  [data-testid="cad-ai-generator-modal"] { max-height: 97vh; }
+  [data-testid="cad-ai-generator-modal"] > div { padding-block: 8px; }
+  [data-testid="cad-ai-generator-modal"] > div:first-child p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scad-theme-classic * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.studio-viewbar { flex-wrap: wrap; height: auto; min-height: 32px; padding-block: 4px; }
+@media (max-width: 1180px) {
+  .studio-viewbar { gap: 3px; padding-inline: 4px; }
+  .studio-viewbar button { padding-inline: 4px; }
+}

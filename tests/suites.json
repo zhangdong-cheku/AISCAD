@@ -1,0 +1,116 @@
+{
+  "suites": [
+    {
+      "id": "ts-typecheck",
+      "tier": "smoke",
+      "command": "npm --prefix studio run typecheck",
+      "timeoutSec": 90,
+      "description": "Studio strict TypeScript compile check"
+    },
+    {
+      "id": "cli-version-selftest",
+      "tier": "smoke",
+      "command": "python -X utf8 tests/smoke_cli.py",
+      "timeoutSec": 90,
+      "description": "AISCAD.exe --version, --selftest, and --selftest-webview"
+    },
+    {
+      "id": "node-studio-logic",
+      "tier": "smoke",
+      "command": "node tests/verify_studio.mjs",
+      "timeoutSec": 90,
+      "description": "Studio profiles, FEM, SCAD sanitizer & geometry audit"
+    },
+    {
+      "id": "node-scad-constants",
+      "tier": "smoke",
+      "command": "node tests/verify_scad_constants.mjs",
+      "timeoutSec": 60,
+      "description": "OpenSCAD lexical constant evaluator"
+    },
+    {
+      "id": "node-fem-sim-ext",
+      "tier": "smoke",
+      "command": "node tests/verify_fem_and_sim_extensions.mjs",
+      "timeoutSec": 90,
+      "description": "FEM and simulation extension roundtrips"
+    },
+    {
+      "id": "ai-hardware-profiles",
+      "tier": "smoke",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/profiles.ps1",
+      "timeoutSec": 60,
+      "description": "8 hardware tier AI inference profile matrix"
+    },
+    {
+      "id": "ai-eval-corpus",
+      "tier": "smoke",
+      "command": "node tests/run_ai_eval.mjs --verify-corpus",
+      "timeoutSec": 120,
+      "description": "80 held-out AI cases Manifold + Euler genus, Vault denoising & static prefix invariance gate"
+    },
+    {
+      "id": "scad-scadz-converter",
+      "tier": "regression",
+      "command": "node tests/verify_scad_scadz_converter.mjs",
+      "timeoutSec": 180,
+      "description": "Bidirectional SCAD <-> SCADZ decomposition & Manifold equivalence"
+    },
+    {
+      "id": "check-geometry",
+      "tier": "regression",
+      "command": "python -X utf8 tests/check_geometry.py",
+      "timeoutSec": 120,
+      "description": "Manifold STL topological genus, closedness & dimension verification"
+    },
+    {
+      "id": "scad-fuzz-corpus",
+      "tier": "regression",
+      "command": "node tests/verify_scad_fuzz_corpus.mjs",
+      "timeoutSec": 300,
+      "description": "126 OpenSCAD language feature fuzz cases"
+    },
+    {
+      "id": "verify-02-release",
+      "tier": "regression",
+      "command": "python -X utf8 tests/verify_02_release.py",
+      "timeoutSec": 300,
+      "description": "Zero-HTTP security, sandbox, S1/S2 mega-models & headless UI verification"
+    },
+    {
+      "id": "verify-021-optimizations",
+      "tier": "regression",
+      "command": "python -X utf8 tests/verify_021_optimizations.py",
+      "timeoutSec": 120,
+      "description": "0.2.1 VERSION single-truth, OneDrive separation, 405 guard, binary I/O & bundle budget"
+    },
+    {
+      "id": "scad-converter-ui-smoke",
+      "tier": "regression",
+      "command": "python -X utf8 tests/scad_converter_ui_smoke.py",
+      "timeoutSec": 180,
+      "description": "SCAD <-> SCADZ UI modal, 3D exploded view & binary menu save roundtrip"
+    },
+    {
+      "id": "load-resilience",
+      "tier": "stress",
+      "command": "python -X utf8 tests/verify_load_resilience.py",
+      "timeoutSec": 300,
+      "description": "Admission control, backpressure, cancellation & crash-log rotation"
+    },
+    {
+      "id": "stress-corpus",
+      "tier": "stress",
+      "command": "node tests/stress_corpus.mjs",
+      "timeoutSec": 360,
+      "description": "Mega-model stress corpus & 2500-placement SCADZ roundtrip"
+    },
+    {
+      "id": "verify-package-install",
+      "tier": "stress",
+      "command": "python -X utf8 tests/verify_package_install.py",
+      "timeoutSec": 240,
+      "description": "Multi-path portable zip extraction & selftest (ASCII, Chinese+space, deep nested)"
+    }
+  ]
+}

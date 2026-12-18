@@ -1,0 +1,3 @@
+BOSL2 (BSD-2-Clause)
+https://github.com/BelfrySCAD/BOSL2/tree/2d23674aeb9509ec57e740d648b22ca966fb7afc
+Unmodified root OpenSCAD source files and LICENSE, repacked for browser use.

@@ -1,0 +1,505 @@
+{
+  "perPartSTL": true,
+  "results": [
+    {
+      "name": "DOG_V100.scad",
+      "group": "robot",
+      "dependencies": 0,
+      "parts": 18,
+      "holes": 0,
+      "primitives": 639,
+      "method": "CSG",
+      "bytes": 866469
+    },
+    {
+      "name": "整机_家庭助老机器人.scad",
+      "group": "robot",
+      "dependencies": 0,
+      "parts": 18,
+      "holes": 0,
+      "primitives": 13699,
+      "method": "CSG",
+      "bytes": 457522
+    },
+    {
+      "name": "MOOC2_TWOF - 副本.scad",
+      "group": "robot",
+      "dependencies": 1,
+      "parts": 10,
+      "holes": 0,
+      "primitives": 390,
+      "method": "CSG",
+      "bytes": 244742
+    },
+    {
+      "name": "小墨_PETG_升降电机双排八孔版 - 副本.scad",
+      "group": "robot",
+      "dependencies": 0,
+      "parts": 43,
+      "holes": 0,
+      "primitives": 3279,
+      "method": "CSG",
+      "bytes": 1339310
+    },
+    {
+      "name": "ESP32_S3_WROOM.scad",
+      "group": "robot",
+      "dependencies": 0,
+      "parts": 13,
+      "holes": 0,
+      "primitives": 72,
+      "method": "CSG",
+      "bytes": 45206
+    },
+    {
+      "name": "md300_parts.scad",
+      "group": "robot",
+      "dependencies": 5,
+      "parts": 17,
+      "holes": 0,
+      "primitives": 1943,
+      "method": "CSG",
+      "bytes": 698816
+    },
+    {
+      "name": "DOG_CAM_HEAD_V2.scad",
+      "group": "robot",
+      "dependencies": 0,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 67,
+      "method": "CSG",
+      "bytes": 43321
+    },
+    {
+      "name": "MG996R.scad",
+      "group": "robot",
+      "dependencies": 0,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 25,
+      "method": "CSG",
+      "bytes": 23984
+    },
+    {
+      "name": "duopan.scad",
+      "group": "robot",
+      "dependencies": 1,
+      "parts": 1,
+      "holes": 0,
+      "primitives": 14,
+      "method": "CSG",
+      "bytes": 7639
+    },
+    {
+      "name": "MOOC2_TWOF.scad",
+      "group": "robot",
+      "dependencies": 3,
+      "parts": 15,
+      "holes": 0,
+      "primitives": 447,
+      "method": "CSG",
+      "bytes": 328585
+    },
+    {
+      "name": "md300_assembly.scad",
+      "group": "robot",
+      "dependencies": 6,
+      "parts": 12,
+      "holes": 0,
+      "primitives": 2231,
+      "method": "STL",
+      "bytes": 730641
+    },
+    {
+      "name": "md300_foot_covers.scad",
+      "group": "robot",
+      "dependencies": 6,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 83,
+      "method": "CSG",
+      "bytes": 102049
+    },
+    {
+      "name": "generated-42byg.scad",
+      "group": "mechanical",
+      "dependencies": 0,
+      "parts": 5,
+      "holes": 0,
+      "primitives": 14,
+      "method": "STL",
+      "bytes": 35848
+    },
+    {
+      "name": "generated-608zz.scad",
+      "group": "mechanical",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 17,
+      "method": "CSG",
+      "bytes": 13390
+    },
+    {
+      "name": "generated-dn25-flange.scad",
+      "group": "mechanical",
+      "dependencies": 0,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 7,
+      "method": "CSG",
+      "bytes": 9403
+    },
+    {
+      "name": "generated-10mm-cuvette.scad",
+      "group": "mechanical",
+      "dependencies": 0,
+      "parts": 3,
+      "holes": 2,
+      "primitives": 12,
+      "method": "STL",
+      "bytes": 8883
+    },
+    {
+      "name": "animation.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 6,
+      "holes": 0,
+      "primitives": 8,
+      "method": "CSG",
+      "bytes": 20150
+    },
+    {
+      "name": "assert.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 32,
+      "method": "CSG",
+      "bytes": 8297
+    },
+    {
+      "name": "children.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 46,
+      "method": "CSG",
+      "bytes": 9280
+    },
+    {
+      "name": "children_indexed.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 4,
+      "holes": 0,
+      "primitives": 18,
+      "method": "CSG",
+      "bytes": 15657
+    },
+    {
+      "name": "GEB.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 4,
+      "holes": 0,
+      "primitives": 15,
+      "method": "CSG",
+      "bytes": 16177
+    },
+    {
+      "name": "offset.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 3,
+      "method": "CSG",
+      "bytes": 4747
+    },
+    {
+      "name": "CSG.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 4,
+      "holes": 0,
+      "primitives": 6,
+      "method": "CSG",
+      "bytes": 6207
+    },
+    {
+      "name": "CSG-modules.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 22,
+      "method": "CSG",
+      "bytes": 11384
+    },
+    {
+      "name": "hull.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 7,
+      "method": "CSG",
+      "bytes": 4846
+    },
+    {
+      "name": "LetterBlock.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 1,
+      "primitives": 2,
+      "method": "CSG",
+      "bytes": 5229
+    },
+    {
+      "name": "linear_extrude.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 4,
+      "holes": 0,
+      "primitives": 4,
+      "method": "CSG",
+      "bytes": 7898
+    },
+    {
+      "name": "logo_and_text.scad",
+      "group": "OpenSCAD",
+      "dependencies": 1,
+      "parts": 5,
+      "holes": 0,
+      "primitives": 8,
+      "method": "CSG",
+      "bytes": 13840
+    },
+    {
+      "name": "logo.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 4,
+      "holes": 3,
+      "primitives": 4,
+      "method": "STL",
+      "bytes": 8171
+    },
+    {
+      "name": "rotate_extrude.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 6,
+      "holes": 0,
+      "primitives": 6,
+      "method": "CSG",
+      "bytes": 10722
+    },
+    {
+      "name": "text_on_cube.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 5,
+      "holes": 0,
+      "primitives": 7,
+      "method": "STL",
+      "bytes": 18308
+    },
+    {
+      "name": "candleStand.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 5,
+      "holes": 0,
+      "primitives": 40,
+      "method": "CSG",
+      "bytes": 15129
+    },
+    {
+      "name": "sign.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 4,
+      "method": "CSG",
+      "bytes": 5361
+    },
+    {
+      "name": "example001.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 1,
+      "holes": 0,
+      "primitives": 4,
+      "method": "CSG",
+      "bytes": 3783
+    },
+    {
+      "name": "example002.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 1,
+      "holes": 0,
+      "primitives": 6,
+      "method": "CSG",
+      "bytes": 3956
+    },
+    {
+      "name": "example003.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 4,
+      "holes": 0,
+      "primitives": 7,
+      "method": "STL",
+      "bytes": 9656
+    },
+    {
+      "name": "example006.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 1,
+      "primitives": 29,
+      "method": "CSG",
+      "bytes": 8354
+    },
+    {
+      "name": "example022.scad",
+      "group": "OpenSCAD",
+      "dependencies": 0,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 29,
+      "method": "CSG",
+      "bytes": 11420
+    },
+    {
+      "name": "nested_bridge.scad",
+      "group": "multi-file",
+      "dependencies": 3,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 3,
+      "method": "CSG",
+      "bytes": 5202
+    },
+    {
+      "name": "same_basename_caps.scad",
+      "group": "multi-file",
+      "dependencies": 4,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 3,
+      "method": "CSG",
+      "bytes": 4464
+    },
+    {
+      "name": "use_ignores_showroom.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 2,
+      "method": "CSG",
+      "bytes": 3894
+    },
+    {
+      "name": "include_scene_use_tools.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 3,
+      "method": "CSG",
+      "bytes": 4392
+    },
+    {
+      "name": "parameterized_spacers.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 4,
+      "method": "CSG",
+      "bytes": 5101
+    },
+    {
+      "name": "private_widths.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 3,
+      "holes": 0,
+      "primitives": 3,
+      "method": "CSG",
+      "bytes": 5507
+    },
+    {
+      "name": "transitive_pitch_functions.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 10,
+      "method": "CSG",
+      "bytes": 6045
+    },
+    {
+      "name": "commented_directives.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 2,
+      "method": "CSG",
+      "bytes": 4033
+    },
+    {
+      "name": "looped_rack.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 6,
+      "holes": 0,
+      "primitives": 11,
+      "method": "CSG",
+      "bytes": 10020
+    },
+    {
+      "name": "child_mounts.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 2,
+      "method": "CSG",
+      "bytes": 4496
+    },
+    {
+      "name": "local_router.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 5,
+      "method": "CSG",
+      "bytes": 4367
+    },
+    {
+      "name": "guarded_optics.scad",
+      "group": "multi-file",
+      "dependencies": 2,
+      "parts": 2,
+      "holes": 0,
+      "primitives": 4,
+      "method": "CSG",
+      "bytes": 4206
+    }
+  ]
+}
