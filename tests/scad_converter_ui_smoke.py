@@ -111,20 +111,27 @@ with InProcHostHarness(initial_file=initial_scad_path) as host:
             page.goto(APP_URL)
             test = page.get_by_test_id
 
-            # Converter window must auto-open and display the 5 decomposed disassemblable motor parts!
+            # Opening a .scad file must automatically execute split-import directly into the 3D workspace (no blocking modal)
             conv_modal = test('cad-scad-converter-modal')
+            expect(conv_modal).not_to_be_visible()
+            expect(page.locator('body')).to_contain_text('generated-42byg.scad', timeout=20000)
+            expect(page.locator('body')).to_contain_text('5 个可拆装', timeout=30000)
+            page.screenshot(path=str(qa / '01-auto-split-import-5-parts-workspace.png'))
+
+            # On-demand Converter window from File menu still displays the 5 decomposed disassemblable motor parts & exploded preview
+            test('cad-menu-file').click()
+            test('cad-menu-scad-converter').click()
             conv_modal.wait_for(timeout=15000)
             expect(conv_modal).to_contain_text('已拆出 5 个对象')
             expect(test('cad-converter-parts-list')).to_contain_text('后端铝合金压铸端盖')
             expect(test('cad-converter-parts-list')).to_contain_text('中心 D 型扁位输出转子轴')
-            page.screenshot(path=str(qa / '01-auto-open-scad-converter-5-parts.png'))
 
             # Trigger Z-axis exploded disassembly preview and watch parts separate live in 3D viewport!
             test('cad-converter-explode-axial_z').click()
             page.wait_for_timeout(1400)
             page.screenshot(path=str(qa / '02-exploded-z-live-preview.png'))
 
-            # Apply and enter the 3D disassembly workspace
+            # Apply and return to the 3D disassembly workspace
             test('cad-converter-apply-btn').click()
             expect(conv_modal).not_to_be_visible()
             page.wait_for_timeout(1200)

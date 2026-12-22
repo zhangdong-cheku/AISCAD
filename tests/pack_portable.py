@@ -14,6 +14,7 @@ parser.add_argument('--win7-compat', action='store_true', help='Build Win7 SP1 W
 parser.add_argument('--trim-mesa', action='store_true', default=True, help='Exclude 171 MB Mesa software OpenGL DLLs unused by CLI Manifold & WebView2 Studio')
 parser.add_argument('--keep-mesa', dest='trim_mesa', action='store_false', help='Keep Mesa software OpenGL DLLs for CLI --render .png')
 parser.add_argument('--out-dir', default='', help='Output directory for zip & SHA256SUMS.txt (defaults to H:/ZDDISK2027/aiscad-work/releases/dist if present, else repo root)')
+parser.add_argument('--stable-names', action='store_true', help='Use canonical release filenames without daily date stamp (auto-enabled when --out-dir points to releases/)')
 opt = parser.parse_args()
 
 root = Path(__file__).resolve().parents[1]
@@ -25,16 +26,23 @@ default_external_dist = Path(r'H:\ZDDISK2027\aiscad-work\releases\dist')
 out_dir = Path(opt.out_dir).resolve() if opt.out_dir else (default_external_dist if default_external_dist.exists() else root)
 out_dir.mkdir(parents=True, exist_ok=True)
 
+use_stable_names = opt.stable_names or out_dir.name.lower() == 'releases'
 if opt.win7_compat:
-    variant = 'Win7_Compat_WASM'
+    variant = 'Win7_Compat_Portable_WASM' if use_stable_names else 'Win7_Compat_WASM'
 else:
-    variant = 'Win10_Win11_Offline' if opt.with_models else 'Win10_Win11_Lite'
+    if use_stable_names:
+        variant = 'Win10_Win11_Portable_Offline' if opt.with_models else 'Win10_Win11_Portable_Lite'
+    else:
+        variant = 'Win10_Win11_Offline' if opt.with_models else 'Win10_Win11_Lite'
 if opt.mechanics:
     variant = 'Mechanics_' + variant
 
-out = out_dir / f'AISCAD_v{version}_{stamp}_{variant}.zip'
-if out.exists():
-    out = out_dir / f'AISCAD_v{version}_{stamp}_{datetime.now().strftime("%H%M%S")}_{variant}.zip'
+if use_stable_names:
+    out = out_dir / f'AISCAD_v{version}_{variant}.zip'
+else:
+    out = out_dir / f'AISCAD_v{version}_{stamp}_{variant}.zip'
+    if out.exists():
+        out = out_dir / f'AISCAD_v{version}_{stamp}_{datetime.now().strftime("%H%M%S")}_{variant}.zip'
 
 ALLOWED_AI_EXES = {'llama-server.exe'}
 # Unused remote RPC & server-only/cancelled CPU ISA backend variants (keep x64, sse42, haswell, skylakex, icelake, alderlake, zen4; keep mtmd.dll because llama-server-impl.dll links it statically)
@@ -86,9 +94,16 @@ if opt.mechanics:
     file_entries['物理仿真示例/01 直齿轮脱开对照.scadz'] = root / '物理仿真示例/01 直齿轮脱开对照.scadz'
     assert any((root / 'studio/dist/assets').glob('mujoco-*.wasm')), '需先构建内含 MuJoCo 的工作台'
 
+external_runtime = Path(r'H:\ZDDISK2027\aiscad-work\runtime')
+def resolve_runtime_subdir(rel_sub: str) -> Path:
+    local_p = root / 'runtime' / rel_sub
+    if local_p.exists():
+        return local_p
+    ext_p = external_runtime / rel_sub
+    return ext_p if ext_p.exists() else local_p
+
 # 1. Studio frontend dist + native WebView2 loader
-for folder in ('runtime/webview2', 'studio/dist'):
-    base_dir = root / folder
+for folder, base_dir in (('runtime/webview2', resolve_runtime_subdir('webview2')), ('studio/dist', root / 'studio/dist')):
     for file in sorted(base_dir.rglob('*')):
         if not file.is_file() or file.is_symlink():
             continue
@@ -102,7 +117,7 @@ for folder in ('runtime/webview2', 'studio/dist'):
         file_entries[name] = file
 
 # 2. OpenSCAD runtime
-scad_base = root / 'runtime/OpenSCAD'
+scad_base = resolve_runtime_subdir('OpenSCAD')
 for file in sorted(scad_base.rglob('*')):
     if not file.is_file() or file.is_symlink():
         continue
@@ -114,15 +129,15 @@ for file in sorted(scad_base.rglob('*')):
         continue
     file_entries[rel] = file
 
-if opt.win7_compat and (root / 'runtime/OpenSCAD-win7').exists():
-    w7_base = root / 'runtime/OpenSCAD-win7'
+if opt.win7_compat and resolve_runtime_subdir('OpenSCAD-win7').exists():
+    w7_base = resolve_runtime_subdir('OpenSCAD-win7')
     for file in sorted(w7_base.rglob('*')):
         if file.is_file() and not file.is_symlink():
             file_entries[(Path('runtime/OpenSCAD-win7') / file.relative_to(w7_base)).as_posix()] = file
 
 # 3. Trimmed AI runtime (llama-server.exe + required runtime DLLs; excluded on Win7 compat)
 if not opt.win7_compat:
-    ai_base = root / 'runtime/ai'
+    ai_base = resolve_runtime_subdir('ai')
     for file in sorted(ai_base.rglob('*')):
         if not file.is_file() or file.is_symlink():
             continue
@@ -197,7 +212,7 @@ readme_text = (
     '【快速启动】\r\n'
     '1. 将整个 AISCAD 文件夹完整解压到任意可写目录，双击运行 AISCAD.exe（勿直接在压缩包预览窗口内双击；若系统拦截，可右键压缩包→属性→勾选“解除锁定”后再解压）。\r\n'
     '2. 命令行诊断与版本核查：AISCAD.exe --version  |  自检：AISCAD.exe --selftest\r\n'
-    '3. 兼容 OpenSCAD 原生脚本命令行：AISCAD.exe cli -o out.stl -D k=v input.scad\r\n'
+    '3. 100% 兼容 OpenSCAD 原生脚本命令行：AISCAD.exe -o out.stl -D k=v input.scad\r\n'
     '4. 安全模式（遇到老旧显卡异常或内存紧缺时）：按住 Shift 启动，或运行 AISCAD.exe --safe-mode\r\n\r\n'
     '【系统要求】\r\n'
     + (
@@ -213,7 +228,11 @@ readme_text = (
     + '\r\n第三方开源组件许可声明见 THIRD_PARTY_NOTICES.txt（本软件内置遵循 GPL-2.0+ 的开源 OpenSCAD 引擎，非官方背书分发）。\r\n'
 )
 
-with ZipFile(out, 'x', ZIP_DEFLATED, compresslevel=9) as archive:
+tmp_out = out.with_suffix(out.suffix + '.tmp')
+if tmp_out.exists():
+    tmp_out.unlink()
+
+with ZipFile(tmp_out, 'x', ZIP_DEFLATED, compresslevel=9) as archive:
     archive.writestr('AISCAD/使用说明.txt', readme_text.encode('utf-8-sig'))
     archive.writestr('AISCAD/data/features.json', default_features.encode('utf-8'))
     archive.writestr('AISCAD/data/build_meta.json', build_meta_bytes)
@@ -224,7 +243,7 @@ with ZipFile(out, 'x', ZIP_DEFLATED, compresslevel=9) as archive:
             compress_type=ZIP_STORED if rel_arc.endswith('.gguf') else ZIP_DEFLATED,
         )
 
-with ZipFile(out) as archive:
+with ZipFile(tmp_out) as archive:
     assert archive.testzip() is None
     names = set(archive.namelist())
     for req in (
@@ -235,6 +254,8 @@ with ZipFile(out) as archive:
         'AISCAD/data/build_meta.json',
     ):
         assert req in names, f'发布包缺少必需文件: {req}'
+
+tmp_out.replace(out)
 
 # Rebuild SHA256SUMS.txt & release.json cleanly for all current-version zips in out_dir
 all_zips = sorted(out_dir.glob(f'AISCAD_v{version}_*.zip'))
@@ -252,13 +273,14 @@ for zpath in all_zips:
         'sizeBytes': zpath.stat().st_size,
         'sizeMB': round(zpath.stat().st_size / (1024 * 1024), 2),
         'sha256': digest,
+        'license': 'MITNC-1.0 (AISCAD source) + third-party runtime notices',
     })
 
 (out_dir / 'SHA256SUMS.txt').write_text('\r\n'.join(sum_lines) + '\r\n', encoding='utf-8')
 release_manifest = {
     'product': 'AISCAD',
     'version': version,
-    'channel': 'beta',
+    'license': 'MITNC-1.0',
     'generatedAt': datetime.now().isoformat(timespec='seconds'),
     'buildMeta': json.loads(build_meta_bytes.decode('utf-8')),
     'packages': packages_meta,

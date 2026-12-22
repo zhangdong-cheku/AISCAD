@@ -108,11 +108,14 @@ namespace OpenScadGreen
 
         private static readonly HashSet<string> AllowedCadExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ".scad", ".scadz", ".stl", ".off", ".dxf", ".svg", ".3mf", ".glb", ".png", ".dat", ".json"
+            ".scad", ".scadz", ".csg", ".stl", ".off", ".dxf", ".svg", ".3mf", ".glb", ".png", ".dat", ".json"
         };
 
         private readonly string _root;
         private string _initialFile;
+        private string _cliScadOverridePrefix = "";
+        private string _cliColorScheme = "";
+        private string _cliProjection = "";
         private readonly OpenScadEngine _engine = new OpenScadEngine();
         private readonly Lazy<NanbeigeAiManager> _aiManager =
             new Lazy<NanbeigeAiManager>(delegate { return new NanbeigeAiManager(); }, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -150,6 +153,13 @@ namespace OpenScadGreen
             if (string.IsNullOrEmpty(fullPath)) return;
             _initialFile = fullPath;
             AuthorizeFile(fullPath, true);
+        }
+
+        public void SetGuiCliOptions(string scadOverridePrefix, string colorScheme, string projection)
+        {
+            _cliScadOverridePrefix = scadOverridePrefix ?? "";
+            _cliColorScheme = colorScheme ?? "";
+            _cliProjection = projection ?? "";
         }
         private NanbeigeAiManager AiManager { get { return _aiManager.Value; } }
         private PartWebSearchService PartSearch { get { return _partSearch.Value; } }
@@ -603,6 +613,12 @@ namespace OpenScadGreen
                         ? "OpenSCAD 2026.09.29 (Manifold)"
                         : "OpenSCAD 2026.10.25 (WASM 兼容模式)";
                     status["initialFile"] = _initialFile;
+                    if (!string.IsNullOrEmpty(_cliScadOverridePrefix))
+                        status["cliScadPrefix"] = _cliScadOverridePrefix;
+                    if (!string.IsNullOrEmpty(_cliColorScheme))
+                        status["cliColorScheme"] = _cliColorScheme;
+                    if (!string.IsNullOrEmpty(_cliProjection))
+                        status["cliProjection"] = _cliProjection;
                     status["appRoot"] = PortablePaths.AppRoot;
                     status["runtime"] = os.DotNetSummary + (os.IsLegacyWindows ? " · Win7/8 兼容模式" : "");
                     status["safeMode"] = AppInfo.SafeModeActive;
@@ -692,7 +708,8 @@ namespace OpenScadGreen
                     string fullTarget = Path.GetFullPath(target);
                     string hdrs = "X-AISCAD-Path: " + Uri.EscapeDataString(fullTarget) +
                                   "\r\nX-AISCAD-FileName: " + Uri.EscapeDataString(Path.GetFileName(fullTarget));
-                    if (fullTarget.EndsWith(".scad", StringComparison.OrdinalIgnoreCase))
+                    if (fullTarget.EndsWith(".scad", StringComparison.OrdinalIgnoreCase) ||
+                        fullTarget.EndsWith(".csg", StringComparison.OrdinalIgnoreCase))
                     {
                         string rawScad = File.ReadAllText(fullTarget, Encoding.UTF8);
                         string resolvedScad = ScadzArchive.ResolveScadExternalDependencies(rawScad, fullTarget);
@@ -949,7 +966,8 @@ namespace OpenScadGreen
                         return StudioResponse.Json(404, json.Serialize(new Dictionary<string, object> { { "ok", false }, { "error", "找不到文件：" + target } }));
                     }
                     byte[] data;
-                    if (target.EndsWith(".scad", StringComparison.OrdinalIgnoreCase))
+                    if (target.EndsWith(".scad", StringComparison.OrdinalIgnoreCase) ||
+                        target.EndsWith(".csg", StringComparison.OrdinalIgnoreCase))
                     {
                         string rawScad = File.ReadAllText(target, Encoding.UTF8);
                         string resolvedScad = ScadzArchive.ResolveScadExternalDependencies(rawScad, target);
@@ -982,7 +1000,8 @@ namespace OpenScadGreen
                     }
                     byte[] dialogBytes = res.Bytes;
                     if (res.Ok && !string.IsNullOrEmpty(res.Path) &&
-                        res.Path.EndsWith(".scad", StringComparison.OrdinalIgnoreCase) &&
+                        (res.Path.EndsWith(".scad", StringComparison.OrdinalIgnoreCase) ||
+                         res.Path.EndsWith(".csg", StringComparison.OrdinalIgnoreCase)) &&
                         dialogBytes != null)
                     {
                         string rawScad = Encoding.UTF8.GetString(dialogBytes);
@@ -1196,7 +1215,7 @@ namespace OpenScadGreen
                 if (path.Equals("/api/system/associate", StringComparison.OrdinalIgnoreCase))
                 {
                     string msg;
-                    bool ok = SystemIntegration.EnsureScadzAssociation(out msg);
+                    bool ok = SystemIntegration.EnsureScadzAssociation(out msg, true);
                     return StudioResponse.Json(200, json.Serialize(new Dictionary<string, object> { { "ok", ok }, { "message", msg } }));
                 }
 

@@ -11,11 +11,13 @@ namespace OpenScadGreen
         public static string ExePath { get; private set; }
         public static string AppRoot { get; private set; }
         public static string StudioDistDir { get; private set; }
+        public static string ExternalRuntimeDir { get; private set; }
         public static string WebView2Dir { get; private set; }
         public static string WebView2FixedRuntimeDir { get; private set; }
         public static string EngineDir { get; private set; }
         public static string EngineCom { get; private set; }
         public static string EngineGui { get; private set; }
+        public static string SystemOpenScadCom { get; private set; }
         public static bool UsingWin7FallbackEngine { get; private set; }
         public static string LibrariesDir { get; private set; }
         public static string ExamplesDir { get; private set; }
@@ -74,20 +76,39 @@ namespace OpenScadGreen
             string start = Path.GetDirectoryName(ExePath) ?? AppDomain.CurrentDomain.BaseDirectory;
             AppRoot = FindRoot(start) ?? start;
             StudioDistDir = Path.Combine(AppRoot, "studio", "dist");
-            WebView2Dir = Path.Combine(AppRoot, "runtime", "webview2");
+            ExternalRuntimeDir = ResolveExternalRuntimeDir(AppRoot);
+            string localRuntimeRoot = Path.Combine(AppRoot, "runtime");
+            string extRuntimeRoot = !string.IsNullOrEmpty(ExternalRuntimeDir) ? ExternalRuntimeDir : localRuntimeRoot;
+            WebView2Dir = Directory.Exists(Path.Combine(localRuntimeRoot, "webview2"))
+                ? Path.Combine(localRuntimeRoot, "webview2")
+                : Path.Combine(extRuntimeRoot, "webview2");
             AsciiSafeTempRoot = ResolveAsciiSafeTempRoot();
 
             // Check optional Win7-dedicated native directories if running on Windows 7/8/8.1 (strictly native C/C++ binaries, never WebAssembly for 3B AI)
             Version osVer = Environment.OSVersion.Version;
-            string win7AiDir = Path.Combine(AppRoot, "runtime", "ai-win7");
-            string standardAiDir = Path.Combine(AppRoot, "runtime", "ai");
-            AiRuntimeDir = (osVer.Major < 10 && File.Exists(Path.Combine(win7AiDir, "llama-server.exe")))
+            string win7AiDir = FirstExistingFileParent(
+                Path.Combine(localRuntimeRoot, "ai-win7", "llama-server.exe"),
+                Path.Combine(extRuntimeRoot, "ai-win7", "llama-server.exe"));
+            string standardAiDir = FirstExistingFileParent(
+                Path.Combine(localRuntimeRoot, "ai", "llama-server.exe"),
+                Path.Combine(extRuntimeRoot, "ai", "llama-server.exe")) ?? Path.Combine(localRuntimeRoot, "ai");
+            AiRuntimeDir = (osVer.Major < 10 && !string.IsNullOrEmpty(win7AiDir))
                 ? win7AiDir
                 : standardAiDir;
 
-            string win7EngineDir = Path.Combine(AppRoot, "runtime", "OpenSCAD-win7");
-            string standardEngineDir = Path.Combine(AppRoot, "runtime", "OpenSCAD");
-            if (osVer.Major < 10 && File.Exists(Path.Combine(win7EngineDir, "openscad.com")))
+            SystemOpenScadCom = ResolveSystemOpenScadCom();
+            string systemOpenScadDir = !string.IsNullOrEmpty(SystemOpenScadCom)
+                ? Path.GetDirectoryName(SystemOpenScadCom)
+                : "";
+
+            string win7EngineDir = FirstExistingFileParent(
+                Path.Combine(localRuntimeRoot, "OpenSCAD-win7", "openscad.com"),
+                Path.Combine(extRuntimeRoot, "OpenSCAD-win7", "openscad.com"));
+            string standardEngineDir = FirstExistingFileParent(
+                Path.Combine(localRuntimeRoot, "OpenSCAD", "openscad.com"),
+                Path.Combine(extRuntimeRoot, "OpenSCAD", "openscad.com"),
+                !string.IsNullOrEmpty(SystemOpenScadCom) ? SystemOpenScadCom : "") ?? Path.Combine(localRuntimeRoot, "OpenSCAD");
+            if (osVer.Major < 10 && !string.IsNullOrEmpty(win7EngineDir))
             {
                 EngineDir = win7EngineDir;
                 UsingWin7FallbackEngine = true;
@@ -105,23 +126,30 @@ namespace OpenScadGreen
             }
             EngineCom = Path.Combine(EngineDir, "openscad.com");
             EngineGui = Path.Combine(EngineDir, "openscad.exe");
-            LibrariesDir = Directory.Exists(Path.Combine(EngineDir, "libraries"))
-                ? Path.Combine(EngineDir, "libraries")
-                : Path.Combine(standardEngineDir, "libraries");
-            ExamplesDir = Directory.Exists(Path.Combine(EngineDir, "examples"))
-                ? Path.Combine(EngineDir, "examples")
-                : Path.Combine(standardEngineDir, "examples");
+            LibrariesDir = FirstExistingDir(
+                Path.Combine(EngineDir, "libraries"),
+                Path.Combine(standardEngineDir, "libraries"),
+                !string.IsNullOrEmpty(extRuntimeRoot) ? Path.Combine(extRuntimeRoot, "OpenSCAD", "libraries") : "",
+                !string.IsNullOrEmpty(systemOpenScadDir) ? Path.Combine(systemOpenScadDir, "libraries") : "") ?? Path.Combine(standardEngineDir, "libraries");
+            ExamplesDir = FirstExistingDir(
+                Path.Combine(EngineDir, "examples"),
+                Path.Combine(standardEngineDir, "examples"),
+                !string.IsNullOrEmpty(extRuntimeRoot) ? Path.Combine(extRuntimeRoot, "OpenSCAD", "examples") : "",
+                !string.IsNullOrEmpty(systemOpenScadDir) ? Path.Combine(systemOpenScadDir, "examples") : "") ?? Path.Combine(standardEngineDir, "examples");
 
             ThirdPartyNoticesPath = Path.Combine(AppRoot, "THIRD_PARTY_NOTICES.txt");
             LicensesDir = Path.Combine(AppRoot, "licenses");
 
             string arch = IntPtr.Size == 8 ? "x64" : "x86";
-            string loaderCandidate1 = Path.Combine(AppRoot, "runtime", "webview2", arch, "WebView2Loader.dll");
+            string loaderCandidate1 = Path.Combine(localRuntimeRoot, "webview2", arch, "WebView2Loader.dll");
+            string loaderCandidateExt = Path.Combine(extRuntimeRoot, "webview2", arch, "WebView2Loader.dll");
             string loaderCandidate2 = Path.Combine(AppRoot, "WebView2Loader.dll");
-            WebView2LoaderPath = File.Exists(loaderCandidate1) ? loaderCandidate1 : loaderCandidate2;
+            WebView2LoaderPath = File.Exists(loaderCandidate1)
+                ? loaderCandidate1
+                : (File.Exists(loaderCandidateExt) ? loaderCandidateExt : loaderCandidate2);
 
             // Detect bundled Fixed Version WebView2 runtime (e.g. Chromium/WebView2 109.0.1518.140 for Windows 7 SP1)
-            WebView2FixedRuntimeDir = ResolveFixedWebView2Dir(AppRoot);
+            WebView2FixedRuntimeDir = ResolveFixedWebView2Dir(AppRoot, extRuntimeRoot);
 
             DataDir = Path.Combine(AppRoot, "data");
             bool usingLocalFallback = false;
@@ -340,6 +368,126 @@ namespace OpenScadGreen
             return false;
         }
 
+        private static string FirstExistingFileParent(params string[] fileCandidates)
+        {
+            if (fileCandidates == null) return null;
+            foreach (string f in fileCandidates)
+            {
+                if (string.IsNullOrEmpty(f)) continue;
+                try
+                {
+                    if (File.Exists(f))
+                        return Path.GetDirectoryName(Path.GetFullPath(f));
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        private static string FirstExistingDir(params string[] dirCandidates)
+        {
+            if (dirCandidates == null) return null;
+            foreach (string d in dirCandidates)
+            {
+                if (string.IsNullOrEmpty(d)) continue;
+                try
+                {
+                    if (Directory.Exists(d))
+                        return Path.GetFullPath(d);
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        private static string ResolveExternalRuntimeDir(string appRoot)
+        {
+            try
+            {
+                string envDir = Environment.GetEnvironmentVariable("AISCAD_RUNTIME_DIR");
+                if (!string.IsNullOrEmpty(envDir) && Directory.Exists(envDir))
+                    return Path.GetFullPath(envDir);
+
+                string lockFile = Path.Combine(appRoot, "runtime.lock.json");
+                if (File.Exists(lockFile))
+                {
+                    try
+                    {
+                        string lockText = File.ReadAllText(lockFile, Encoding.UTF8);
+                        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(
+                            lockText,
+                            "\"runtimeJunctionTarget\"\\s*:\\s*\"([^\"]+)\"");
+                        if (m.Success)
+                        {
+                            string unescaped = m.Groups[1].Value.Replace("\\\\", "\\");
+                            if (!string.IsNullOrEmpty(unescaped) && Directory.Exists(unescaped))
+                                return Path.GetFullPath(unescaped);
+                        }
+                    }
+                    catch { }
+                }
+
+                DirectoryInfo cur = new DirectoryInfo(appRoot);
+                for (int i = 0; i < 6 && cur != null; i++)
+                {
+                    string candidate = Path.Combine(cur.FullName, "aiscad-work", "runtime");
+                    if (Directory.Exists(candidate))
+                        return candidate;
+                    cur = cur.Parent;
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private static string ResolveSystemOpenScadCom()
+        {
+            try
+            {
+                string envOscad = Environment.GetEnvironmentVariable("OPENSCAD_BINARY");
+                if (!string.IsNullOrEmpty(envOscad) && File.Exists(envOscad))
+                {
+                    string dir = Path.GetDirectoryName(Path.GetFullPath(envOscad));
+                    string com = Path.Combine(dir, "openscad.com");
+                    return File.Exists(com) ? com : Path.GetFullPath(envOscad);
+                }
+
+                string pf64 = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? "";
+                string localPrograms = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) ?? "", "Programs");
+                string[] bases = new[] { pf64, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), pf86, localPrograms };
+                string[] folderNames = new[] { "OpenSCAD (Nightly)", "OpenSCAD" };
+                foreach (string b in bases)
+                {
+                    if (string.IsNullOrEmpty(b)) continue;
+                    foreach (string fn in folderNames)
+                    {
+                        string com = Path.Combine(b, fn, "openscad.com");
+                        if (File.Exists(com)) return com;
+                    }
+                }
+
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"Software\Classes\OpenSCAD_File\shell\open\command", false))
+                {
+                    if (k != null)
+                    {
+                        string cmd = Convert.ToString(k.GetValue("")) ?? "";
+                        int q1 = cmd.IndexOf('"');
+                        int q2 = q1 >= 0 ? cmd.IndexOf('"', q1 + 1) : -1;
+                        string exeCandidate = (q1 >= 0 && q2 > q1) ? cmd.Substring(q1 + 1, q2 - q1 - 1) : cmd.Split(' ')[0];
+                        if (!string.IsNullOrEmpty(exeCandidate) && File.Exists(exeCandidate))
+                        {
+                            string dir = Path.GetDirectoryName(Path.GetFullPath(exeCandidate));
+                            string com = Path.Combine(dir, "openscad.com");
+                            if (File.Exists(com)) return com;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
         private static string ResolveExternalModelsDir(string appRoot)
         {
             try
@@ -349,7 +497,7 @@ namespace OpenScadGreen
                     return Path.GetFullPath(envDir);
 
                 DirectoryInfo cur = new DirectoryInfo(appRoot);
-                for (int i = 0; i < 5 && cur != null; i++)
+                for (int i = 0; i < 6 && cur != null; i++)
                 {
                     string candidate = Path.Combine(cur.FullName, "aiscad-work", "models");
                     if (Directory.Exists(candidate))
@@ -361,7 +509,7 @@ namespace OpenScadGreen
             return "";
         }
 
-        private static string ResolveFixedWebView2Dir(string appRoot)
+        private static string ResolveFixedWebView2Dir(string appRoot, string extRuntimeRoot)
         {
             try
             {
@@ -372,11 +520,13 @@ namespace OpenScadGreen
                 string[] candidates = new[]
                 {
                     Path.Combine(appRoot, "runtime", "webview2", "fixed109"),
-                    Path.Combine(appRoot, "runtime", "webview2", "fixed")
+                    Path.Combine(appRoot, "runtime", "webview2", "fixed"),
+                    !string.IsNullOrEmpty(extRuntimeRoot) ? Path.Combine(extRuntimeRoot, "webview2", "fixed109") : "",
+                    !string.IsNullOrEmpty(extRuntimeRoot) ? Path.Combine(extRuntimeRoot, "webview2", "fixed") : ""
                 };
                 foreach (string c in candidates)
                 {
-                    if (File.Exists(Path.Combine(c, "msedgewebview2.exe")))
+                    if (!string.IsNullOrEmpty(c) && File.Exists(Path.Combine(c, "msedgewebview2.exe")))
                         return c;
                 }
             }

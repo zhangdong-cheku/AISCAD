@@ -430,9 +430,20 @@ namespace OpenScadGreen
 
         private void LoadFile(string path, bool markRecent)
         {
-            string source = path.EndsWith(".scadz", StringComparison.OrdinalIgnoreCase)
-                ? SystemIntegration.ReadScadzMainSource(File.ReadAllBytes(path))
-                : File.ReadAllText(path, Encoding.UTF8);
+            string source;
+            if (path.EndsWith(".scadz", StringComparison.OrdinalIgnoreCase))
+            {
+                source = SystemIntegration.ReadScadzMainSource(File.ReadAllBytes(path));
+            }
+            else if (path.EndsWith(".scad", StringComparison.OrdinalIgnoreCase) ||
+                     path.EndsWith(".csg", StringComparison.OrdinalIgnoreCase))
+            {
+                source = ScadzArchive.ResolveScadExternalDependencies(File.ReadAllText(path, Encoding.UTF8), path);
+            }
+            else
+            {
+                source = File.ReadAllText(path, Encoding.UTF8);
+            }
             SetSource(source, path);
             if (markRecent)
             {

@@ -335,8 +335,8 @@ namespace OpenScadGreen
                         dlg.Title = UiText.Pick("打开 AISCAD / OpenSCAD 项目文件", "Open AISCAD / OpenSCAD Project");
                         dlg.Filter = string.IsNullOrEmpty(filter)
                             ? UiText.Pick(
-                                "AISCAD 项目与 OpenSCAD 脚本 (*.scadz;*.scad)|*.scadz;*.scad|所有文件 (*.*)|*.*",
-                                "AISCAD Projects & OpenSCAD Scripts (*.scadz;*.scad)|*.scadz;*.scad|All Files (*.*)|*.*")
+                                "AISCAD 项目与 OpenSCAD 脚本 (*.scadz;*.scad;*.csg)|*.scadz;*.scad;*.csg|所有文件 (*.*)|*.*",
+                                "AISCAD Projects & OpenSCAD Scripts (*.scadz;*.scad;*.csg)|*.scadz;*.scad;*.csg|All Files (*.*)|*.*")
                             : filter;
                         if (!string.IsNullOrEmpty(_settings.LastDirectory) && Directory.Exists(_settings.LastDirectory))
                             dlg.InitialDirectory = _settings.LastDirectory;

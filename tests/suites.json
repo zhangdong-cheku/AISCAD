@@ -15,6 +15,13 @@
       "description": "AISCAD.exe --version, --selftest, and --selftest-webview"
     },
     {
+      "id": "openscad-full-compat",
+      "tier": "smoke",
+      "command": "python -X utf8 tests/verify_openscad_full_compat.py",
+      "timeoutSec": 180,
+      "description": "OpenSCAD full CLI compatibility, file associations, Desktop shortcut & auto split/whole import fallback"
+    },
+    {
       "id": "node-studio-logic",
       "tier": "smoke",
       "command": "node tests/verify_studio.mjs",

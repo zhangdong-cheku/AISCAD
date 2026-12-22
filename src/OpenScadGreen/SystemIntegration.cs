@@ -13,6 +13,7 @@ namespace OpenScadGreen
     {
         public const string ProgId = "AISCAD.scadz";
         public const string ScadProgId = "AISCAD.scad";
+        public const string CsgProgId = "AISCAD.csg";
         private const string LegacyProgId = "OpenSCADGreen.scadz";
         private const string LegacyScadProgId = "OpenSCADGreen.scad";
         private const uint SHCNE_ASSOCCHANGED = 0x08000000;
@@ -92,6 +93,7 @@ namespace OpenScadGreen
                         {
                             faKey.SetValue(".scadz", ProgId, RegistryValueKind.String);
                             faKey.SetValue(".scad", ScadProgId, RegistryValueKind.String);
+                            faKey.SetValue(".csg", CsgProgId, RegistryValueKind.String);
                         }
                     }
                     using (RegistryKey cmdKey = capKey.CreateSubKey(@"shell\open\command"))
@@ -204,21 +206,27 @@ namespace OpenScadGreen
             {
                 using (RegistryKey extScadz = Registry.CurrentUser.OpenSubKey(@"Software\Classes\.scadz", false))
                 using (RegistryKey extScad = Registry.CurrentUser.OpenSubKey(@"Software\Classes\.scad", false))
+                using (RegistryKey extCsg = Registry.CurrentUser.OpenSubKey(@"Software\Classes\.csg", false))
                 using (RegistryKey k1 = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + ProgId + @"\shell\open\command", false))
                 using (RegistryKey k2 = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + ScadProgId + @"\shell\open\command", false))
+                using (RegistryKey k3 = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + CsgProgId + @"\shell\open\command", false))
                 using (RegistryKey regApps = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", false))
                 using (RegistryKey owl1 = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.scadz\OpenWithList", false))
                 using (RegistryKey owl2 = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.scad\OpenWithList", false))
                 {
-                    if (extScadz == null || extScad == null || k1 == null || k2 == null || regApps == null || owl1 == null || owl2 == null)
+                    if (extScadz == null || extScad == null || extCsg == null || k1 == null || k2 == null || k3 == null || regApps == null || owl1 == null || owl2 == null)
                         return false;
                     if (!string.Equals(Convert.ToString(extScadz.GetValue("")), ProgId, StringComparison.OrdinalIgnoreCase))
                         return false;
                     if (!string.Equals(Convert.ToString(extScad.GetValue("")), ScadProgId, StringComparison.OrdinalIgnoreCase))
                         return false;
+                    if (!string.Equals(Convert.ToString(extCsg.GetValue("")), CsgProgId, StringComparison.OrdinalIgnoreCase))
+                        return false;
                     if (!string.Equals(Convert.ToString(k1.GetValue("")), command, StringComparison.OrdinalIgnoreCase))
                         return false;
                     if (!string.Equals(Convert.ToString(k2.GetValue("")), command, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                    if (!string.Equals(Convert.ToString(k3.GetValue("")), command, StringComparison.OrdinalIgnoreCase))
                         return false;
                     if (string.IsNullOrEmpty(Convert.ToString(regApps.GetValue("AISCAD"))))
                         return false;
@@ -245,11 +253,16 @@ namespace OpenScadGreen
         /// (no admin privileges needed, Win7/10/11 compatible) so double-clicking any `.scad` or `.scadz`
         /// automatically launches AISCAD (or forwards to the running AISCAD window via Named Pipe).
         /// </summary>
-        public static bool EnsureScadzAssociation(out string message)
+        public static bool EnsureScadzAssociation(out string message, bool forceShellNotify = false)
         {
             try
             {
                 string exe = PortablePaths.ExePath;
+                if (!string.IsNullOrEmpty(exe) && exe.EndsWith(".com", StringComparison.OrdinalIgnoreCase))
+                {
+                    string guiExe = Path.ChangeExtension(exe, ".exe");
+                    if (File.Exists(guiExe)) exe = guiExe;
+                }
                 string exeName = Path.GetFileName(exe);
                 if (string.IsNullOrEmpty(exeName)) exeName = "AISCAD.exe";
                 string command = "\"" + exe + "\" \"%1\"";
@@ -271,6 +284,15 @@ namespace OpenScadGreen
                     ScadProgId,
                     "OpenSCAD 参数化三维脚本 - AISCAD 多对象拆装模式 (.scad)",
                     "application/x-openscad",
+                    "text",
+                    command,
+                    icon);
+
+                RegisterSingleExtension(
+                    ".csg",
+                    CsgProgId,
+                    "OpenSCAD CSG 几何语法树 - AISCAD (.csg)",
+                    "application/x-openscad-csg",
                     "text",
                     command,
                     icon);
@@ -300,6 +322,7 @@ namespace OpenScadGreen
                             {
                                 supKey.SetValue(".scadz", "", RegistryValueKind.String);
                                 supKey.SetValue(".scad", "", RegistryValueKind.String);
+                                supKey.SetValue(".csg", "", RegistryValueKind.String);
                             }
                         }
                     }
@@ -309,10 +332,12 @@ namespace OpenScadGreen
 
                 string foreignScadzChoice;
                 string foreignScadChoice;
+                string foreignCsgChoice;
                 SyncExplorerFileExtPreferences(".scadz", ProgId, exeName, out foreignScadzChoice);
                 SyncExplorerFileExtPreferences(".scad", ScadProgId, exeName, out foreignScadChoice);
+                SyncExplorerFileExtPreferences(".csg", CsgProgId, exeName, out foreignCsgChoice);
 
-                if (!alreadyCurrent)
+                if (!alreadyCurrent || forceShellNotify)
                 {
                     try { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero); }
                     catch { }
@@ -326,13 +351,13 @@ namespace OpenScadGreen
 
                 if (lockedHints.Count > 0)
                 {
-                    message = "已注册 .scadz 与 .scad 到 " + exe + "；检测到 Windows 默认应用曾手动锁定 " +
+                    message = "已注册 .scadz、.scad 与 .csg 到 " + exe + "；检测到 Windows 默认应用曾手动锁定 " +
                               string.Join("、", lockedHints.ToArray()) +
                               "，如需接管双击请右键文件 → 打开方式 → 选择 AISCAD 并勾选“始终使用”。";
                 }
                 else
                 {
-                    message = "已成功将 .scadz 与 .scad 文件打开关联到 " + exe;
+                    message = "已成功将 .scadz、.scad 与 .csg (OpenSCAD) 文件打开关联到 " + exe;
                 }
                 return true;
             }
@@ -383,15 +408,21 @@ namespace OpenScadGreen
                     return false;
                 }
 
+                string targetExe = PortablePaths.ExePath;
+                if (!string.IsNullOrEmpty(targetExe) && targetExe.EndsWith(".com", StringComparison.OrdinalIgnoreCase))
+                {
+                    string guiExe = Path.ChangeExtension(targetExe, ".exe");
+                    if (File.Exists(guiExe)) targetExe = guiExe;
+                }
                 object shell = Activator.CreateInstance(shellType);
                 try
                 {
                     object shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
                     Type scType = shortcut.GetType();
-                    scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { PortablePaths.ExePath });
+                    scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe });
                     scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { PortablePaths.AppRoot });
-                    scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { PortablePaths.ExePath + ",0" });
-                    scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "AISCAD 0.2 — 用代码设计可以动起来的机器 (墨刻具身工场 · 张工的车库 出品)" });
+                    scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { targetExe + ",0" });
+                    scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "AISCAD " + AppInfo.Version + " — 用代码设计可以动起来的机器 (墨刻具身工场 · 张工的车库 出品)" });
                     scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
                 }
                 finally

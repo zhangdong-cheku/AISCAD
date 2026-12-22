@@ -1,2 +1,7 @@
 @echo off
-start "" "%~dp0AISCAD.exe" %*
+if "%~1"=="" (
+    start "" "%~dp0AISCAD.exe"
+    exit /b 0
+)
+start "" /wait "%~dp0AISCAD.exe" %*
+exit /b %ERRORLEVEL%

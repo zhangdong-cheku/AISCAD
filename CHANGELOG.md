@@ -1,11 +1,16 @@
 ﻿# 更新日志 / Changelog
 
 ## 0.3.0
+- 许可证升级：AISCAD 原创源代码统一更新为 **MIT + NO CLAUDE License (`MITNC-1.0`, `SPDX-License-Identifier: LicenseRef-MITNC-1.0`)**（第三方随包运行时组件各自保留其原始开源许可证）。
 - 工业机器人与高精度多体物理仿真引擎升级：
   - **三维任意姿态夹爪/多指捏合引擎 (`simGrippers.ts` + `simCase.ts`)**：新增 `mode: 'pinch'` 与 `jawIds` 多指/双爪三维夹持空间质心与开合跨度自动判据（支持水平四连杆夹爪、倾斜五指灵巧手及翻转手腕在任意 3D 姿态下对动态自由刚体进行真实夹持、抬升与空间翻转，无需依赖仅限竖直向下的磁吸顶面检测）；放宽 `gapMm` 上限至 `120 mm` 并原生支持带凹槽边缘的沉孔分拣托盘（`delivered` 落位判据）。
   - **原生零偏置工业机器人执行器标准库 (`simActuatorParts.ts`)**：新增 `CYC70`（Ø70×34 mm 225:1 同轴双摆线 + 5010 FOC 关节鼓，`sx_off = 0` 严格中心同轴旋转）、`CYC52`（Ø52×23 mm 150:1 紧凑型同轴摆线关节鼓，`sx_off = 0`）与 `STS3215`（飞特 45.2×24.7×35 mm 12V 30kg·cm 双端支撑串行总线舵机）三大双模态（`stator` / `rotor`）仿真执行器及零件库一键插入件。
   - **MuJoCo 4.1.0 接触力学与多体耦合增强 (`contactGeometry.ts` + `simGraphBuilder.ts` + `mujocoModel.ts`)**：将 `rt_cycloid` 外摆线轮廓采样分辨率加密至 `0.5°`（720 顶点）并参数化开放 `out_pins / out_r / out_pin_r`（彻底消除 15~24 齿多盘少齿差摆线啮合的多边形弦高楔紧问题）；`prisms()` 扩展支持多级台阶水平面凹腔棱柱分解并向 `concaveIds` 中的全部自定义零件开放；`disabledCollisionPairs` 支持 `part::rotor` / `part::stator` 子角色精确排除，并防止未限定电机 ID 误屏蔽机架针齿壳啮合；MuJoCo 后端打通 `drive: { mode: 'servo' }` 耦合从动关节支持。
   - **移动机器人平滑跟拍与相机视角预设 (`useCadPhysicsSimulation.ts`)**：`simCase.camera` 新增 `followPartId`（AGV / 轮式双臂机器人长行程行驶水平平滑跟随）及 `azimuthDeg / elevationDeg / distanceScale` 初始仿真视角自动对焦。
+- OpenSCAD 全兼容与 `.scad` 自动分割/整体兜底导入：
+  - **打开 `.scad` / `.csg` 自动分割导入与失败整体兜底 (`scadConverterClient.ts` + `scadScadzConverter.ts` + `CadStudio.tsx`)**：通过文件关联双击、命令行参数、单实例转交、`Ctrl+O` 打开或拖入 `.scad` / `.csg` 文件时，免确认弹窗直接在三维工作台中执行自动分割导入并逐零件做 OpenSCAD 编译校验；若语法树拆解失败、拆出 0 零件、结构自检未过或任一子零件编译失败，自动无缝回退为整体导入（含纯二维草图的 `0.2 mm` 薄片三维预览兜底）。
+  - **100% 原生 OpenSCAD 命令行直通兼容 (`Program.cs` + `OpenScadEngine.cs` + `AppInfo.cs` + `AISCAD.cmd`)**：`AISCAD.exe` / `AISCAD.cmd` 无需 `cli` 子命令即可直接执行全部 OpenSCAD 原生命令行参数（多路 `-o` 输出与 `-o -` 标准输出二进制流、`-` 标准输入管道、`--export-format` 全部格式及扩展 `glb`/`scadz`、`-D`、`-p`/`-P`、`-O`、`--enable`、`-d`、`--summary`/`--summary-file`、`--render`/`--preview`/`--camera`/`--imgsize`/`--view`/`--projection`/`--colorscheme`/`--animate`/`--animate_sharding`、`--hardwarnings`/`--check-parameters`/`--check-parameter-ranges`、`-v`/`--version`、`--info`、`-h`/`--help`/`--help-export`），内置进程内中文/Unicode 路径 ASCII 安全暂存与无软件 OpenGL 环境下的 `.png` 渲染兜底。
+  - **文件关联、外部引擎自动寻址与桌面快捷方式 (`SystemIntegration.cs` + `PortablePaths.cs`)**：自动绑定当前用户下 `.scad`、`.scadz`、`.csg` 文件关联（新增 `AISCAD --associate` 与 `AISCAD --shortcut` 命令），并支持自动发现 `runtime.lock.json` 外部运行时与系统已安装 OpenSCAD 引擎；新增全兼容端到端回归套件 `tests/verify_openscad_full_compat.py`。
 
 ## 0.2.1
 - 中英文双语界面自适应与实时设置：

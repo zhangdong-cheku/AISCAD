@@ -74,6 +74,9 @@ export interface DesktopHostStatus {
   engineReady: boolean;
   engineVersion: string;
   initialFile: string;
+  cliScadPrefix?: string;
+  cliColorScheme?: string;
+  cliProjection?: string;
   appRoot: string;
   runtime: string;
   safeMode: boolean;
@@ -443,6 +446,9 @@ export async function getDesktopHostStatus(forceRefresh = false): Promise<Deskto
         engineReady: Boolean(data.engineReady),
         engineVersion: data.engineVersion || 'OpenSCAD 2026',
         initialFile: data.initialFile || '',
+        cliScadPrefix: data.cliScadPrefix || '',
+        cliColorScheme: data.cliColorScheme || '',
+        cliProjection: data.cliProjection || '',
         appRoot: data.appRoot || '',
         runtime: data.runtime || '.NET Framework 4.0',
         safeMode: Boolean(data.safeMode),
@@ -685,7 +691,7 @@ export async function openHostFileDialog(filter?: string): Promise<DesktopFileRe
       body: JSON.stringify({
         filter:
           filter ||
-          'AISCAD 项目与 OpenSCAD 脚本 (*.scadz;*.scad)|*.scadz;*.scad|AISCAD 单文件项目 (*.scadz)|*.scadz|OpenSCAD 脚本 (*.scad)|*.scad|旧版工程 (*.cad.json;*.json)|*.cad.json;*.json|所有文件 (*.*)|*.*',
+          'AISCAD 项目与 OpenSCAD 脚本 (*.scadz;*.scad;*.csg)|*.scadz;*.scad;*.csg|AISCAD 单文件项目 (*.scadz)|*.scadz|OpenSCAD 脚本 (*.scad;*.csg)|*.scad;*.csg|旧版工程 (*.cad.json;*.json)|*.cad.json;*.json|所有文件 (*.*)|*.*',
       }),
     });
     const data = (await resp.json()) as {

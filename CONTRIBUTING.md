@@ -31,4 +31,5 @@ Thank you for your interest in contributing to **AISCAD**!
 - All new features or bug fixes should pass `npm --prefix studio run typecheck` and `.\tests\run.ps1 -Tier smoke`.
 
 ## License / 开源协议
-By contributing original code to AISCAD, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+提交至 AISCAD 的原创代码默认遵循本项目的 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)** 许可证。  
+By contributing original code to AISCAD, you agree that your contributions will be licensed under the **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**.

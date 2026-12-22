@@ -3444,6 +3444,92 @@ function decomposeScadCore(
 }
 
 /**
+ * Builds a single-object whole-imported (`整体导入`) `CadProjectDesign` from any `.scad` / `.csg` source.
+ * Hoists all `include <...>` / `use <...>` directives safely outside comments/strings to file top-level,
+ * preserves the script's own `$fn` / `$fa` / `$fs` tessellation settings, and optionally extrudes 2D-only
+ * OpenSCAD drawings into a thin 3D sheet so 2D `.scad` scripts also preview visually in the 3D viewport.
+ */
+export function buildWholeImportedScadDesign(
+  scadSource: string,
+  options: {
+    fileName?: string;
+    title?: string;
+    extrude2dHeightMm?: number;
+  } = {}
+): CadProjectDesign {
+  const fileName = options.fileName || 'imported.scad';
+  const stem =
+    (options.title || fileName)
+      .replace(/\.(?:scadz|scad|csg)$/i, '')
+      .trim() || '未命名模型';
+  const normalized = scadSource.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
+  if (!normalized) {
+    return createEmptyCadDesign(stem);
+  }
+
+  const { directives, body } = separateDirectives(normalized);
+  let innerBody = body.trim();
+
+  // If the file is a pure module library with no active top-level geometry calls, instantiate zero-arg entry modules if available
+  if (!findLexicalProblem(normalized)) {
+    const prog = parseScadProgram(normalized);
+    const noScene = prog.calls.every((st) =>
+      isPureNonGeometryStatement(st.raw, prog.constEnv, prog.nonGeomModules)
+    );
+    if (noScene) {
+      const entries = libraryEntries(prog, normalized);
+      if (entries.length > 0) {
+        innerBody = [
+          ...prog.globals,
+          ...prog.moduleOrder.map((m) => m.fullRaw),
+          ...entries.map((name) => `${name}();`),
+        ].join('\n');
+      }
+    }
+  }
+
+  if (options.extrude2dHeightMm && options.extrude2dHeightMm > 0) {
+    innerBody = `linear_extrude(height = ${fmtScadNum(options.extrude2dHeightMm)}) {\n${innerBody}\n}`;
+  }
+
+  const stamp = deterministicShortHash(`whole:${stem}:${options.extrude2dHeightMm ?? 0}:${normalized}`);
+  const modName = `whole_${sanitizeIdent(stem, 'imported_model').slice(0, 28)}_${stamp}`;
+  const modFile = `${modName}.scad`;
+  const modCall = `${modName}();`;
+  const modSource = [
+    SCAD_COMPONENT_HEADER,
+    ...directives,
+    `module ${modName}() {`,
+    innerBody,
+    '}',
+    '',
+  ].join('\n');
+
+  const placed: ScadPlacement = {
+    id: `p_${stamp}_1`,
+    file: modFile,
+    label: stem,
+    source: modSource,
+    call: modCall,
+    x: 0,
+    y: 0,
+    z: 0,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+    color: DISASSEMBLY_PALETTE[0],
+    hole: false,
+  };
+
+  return {
+    ...createEmptyCadDesign(stem),
+    placements: [placed],
+    parts: [{ file: modFile, source: modSource }],
+    script: null,
+  };
+}
+
+/**
  * Requirement 1: Converts an OpenSCAD (`.scad`) script into `.scadz` single-file project bytes,
  * automatically decomposing the geometry into multiple disassemblable 3D objects.
  */

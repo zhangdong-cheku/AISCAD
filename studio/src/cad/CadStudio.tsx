@@ -187,8 +187,8 @@ import { analyzeStlTelemetry, cacheStlTelemetry } from './stlTelemetry';
 import type { ColoredMeshInput } from './cadExporters';
 import {
   buildScadzArchive,
+  buildWholeImportedScadDesign,
   convertDesignToStandaloneScad,
-  decomposeScadToDisassemblableDesign,
   parseScadzArchive,
   projectMainSource,
 } from './scadzProject';
@@ -487,33 +487,21 @@ function wrapScadAsComponent(
     };
   }
 
-  // Hoist `use <...>` / `include <...>` directives above the wrapper module
-  const directiveLines: string[] = [];
-  const bodyLines: string[] = [];
-  for (const line of cleanText.split('\n')) {
-    if (/^\s*(?:use|include)\s*<[^>]+>\s*;?\s*$/.test(line)) {
-      directiveLines.push(line.trim());
-    } else {
-      bodyLines.push(`  ${line}`);
-    }
+  const wrapWhole = buildWholeImportedScadDesign(cleanText, { fileName });
+  const wholePl = wrapWhole.placements[0];
+  if (wholePl) {
+    return {
+      file: wholePl.file,
+      label: stem,
+      source: wholePl.source,
+      call: wholePl.call,
+    };
   }
   const modName = `imported_${safeId}_${uniqueSuffix}`;
-  const modFile = `${modName}.scad`;
-  const wrappedSource = [
-    ...directiveLines,
-    directiveLines.length ? '' : null,
-    `module ${modName}() {`,
-    ...bodyLines,
-    '}',
-    '',
-  ]
-    .filter((line): line is string => line !== null)
-    .join('\n');
-
   return {
-    file: modFile,
+    file: `${modName}.scad`,
     label: stem,
-    source: wrappedSource,
+    source: `module ${modName}() {\n  ${cleanText}\n}\n`,
     call: `${modName}();`,
   };
 }
@@ -702,6 +690,8 @@ export const CadStudio: React.FC<CadStudioProps> = ({
   const suppressDirtyRef = useRef(false);
   const changeVersionRef = useRef(0);
   const autosavedVersionRef = useRef(0);
+  const scadAutoImportSeqRef = useRef(0);
+  const autoSplitVerifyingRef = useRef(false);
   const [dirtyVersion, setDirtyVersion] = useState(0);
   const localStoreTimerRef = useRef<number | null>(null);
 
@@ -1622,7 +1612,9 @@ export const CadStudio: React.FC<CadStudioProps> = ({
               await renderPartPreviewStl(part.source, part.call, customParts);
               scheduleTick();
             } catch {
-              if (!cancelled) setStatus(`「${part.label}」OpenSCAD 渲染失败，请在场景大纲中打开编辑器修正。`);
+              if (!cancelled && !autoSplitVerifyingRef.current) {
+                setStatus(`「${part.label}」OpenSCAD 渲染失败，请在场景大纲中打开编辑器修正。`);
+              }
             }
           }
         })
@@ -3615,7 +3607,8 @@ export const CadStudio: React.FC<CadStudioProps> = ({
   const applyConvertedDisassemblableDesign = (
     nextDesign: CadProjectDesign,
     summaryText: string,
-    sourceFileName?: string
+    sourceFileName?: string,
+    options?: { markDirty?: boolean }
   ) => {
     runProgrammaticDesignLoad(() => {
       updateDesign(() => nextDesign);
@@ -3631,42 +3624,61 @@ export const CadStudio: React.FC<CadStudioProps> = ({
     }
     setShowSolid(false);
     setPartMeshTick((t) => t + 1);
-    setDirty(true);
+    if (options?.markDirty === false) {
+      markCleanAndClearAutosave();
+    } else {
+      setDirty(true);
+    }
     setStatus(summaryText);
     appendConsole(summaryText, 'info');
   };
 
-  /**
-   * Requirement 3: Opening a `.scad` file automatically decomposes it into multiple
-   * movable/disassemblable 3D objects in the workspace AND opens the dual-mode Converter Window
-   * (Algorithmic AST/CSG conversion vs. AI Deep-Thinking semantic conversion).
-   */
-  const openScadAsDisassemblableProject = (
+  const openScadAsDisassemblableProject = async (
     rawText: string,
     fileName: string,
-    openConverterWindow = true
+    openConverterWindow = false
   ) => {
     const trimmed = rawText.trim();
     if (!trimmed) {
       setStatus('这个 .scad 文件是空的。');
       return;
     }
-    const decomposed = decomposeScadToDisassemblableDesign(trimmed, {
-      fileName,
-      granularity: 'smart',
-      holeMode: 'baked_in_parts',
-    });
-    applyConvertedDisassemblableDesign(
-      decomposed.design,
-      `${fileName}：${decomposed.summary}`,
-      fileName
-    );
-    if (openConverterWindow) {
-      setConverterModal({
-        open: true,
-        source: trimmed,
-        fileName,
+
+    const sessionSeq = ++scadAutoImportSeqRef.current;
+    let snapshotChangeVer = changeVersionRef.current;
+    let appliedProvisional = false;
+    setConverterModal({ open: openConverterWindow, source: trimmed, fileName });
+    setStatus(`正在自动分割导入 ${fileName}…`);
+    autoSplitVerifyingRef.current = true;
+
+    try {
+      const { autoImportScadWithWholeFallback } = await import('./scadConverterClient');
+      const outcome = await autoImportScadWithWholeFallback(trimmed, fileName, {
+        isCancelled: () =>
+          scadAutoImportSeqRef.current !== sessionSeq ||
+          (appliedProvisional && changeVersionRef.current !== snapshotChangeVer),
+        onProvisionalSplit: (provisionalDesign, summaryMsg) => {
+          applyConvertedDisassemblableDesign(provisionalDesign, summaryMsg, fileName, {
+            markDirty: openConverterWindow,
+          });
+          snapshotChangeVer = changeVersionRef.current;
+          appliedProvisional = true;
+        },
       });
+      if (!outcome || scadAutoImportSeqRef.current !== sessionSeq) return;
+      if (outcome.usedFallbackWhole || !appliedProvisional) {
+        applyConvertedDisassemblableDesign(outcome.design, outcome.message, fileName, {
+          markDirty: openConverterWindow,
+        });
+      } else {
+        setPartMeshTick((t) => t + 1);
+        setStatus(outcome.message);
+        appendConsole(outcome.message, 'info');
+      }
+    } finally {
+      if (scadAutoImportSeqRef.current === sessionSeq) {
+        autoSplitVerifyingRef.current = false;
+      }
     }
   };
 
@@ -3681,7 +3693,7 @@ export const CadStudio: React.FC<CadStudioProps> = ({
           return;
         }
         const text = new TextDecoder('utf-8').decode(res.bytes);
-        openScadAsDisassemblableProject(text, res.fileName, true);
+        await openScadAsDisassemblableProject(text, res.fileName, true);
         return;
       }
       scadOpenInputRef.current?.click();
@@ -3691,13 +3703,13 @@ export const CadStudio: React.FC<CadStudioProps> = ({
     const currentDesign = designRef.current;
     const hasOriginalOpenedScad =
       Boolean(converterModal.source && converterModal.source.trim()) &&
-      Boolean(openedFile && /\.scad$/i.test(openedFile));
+      Boolean(openedFile && /\.(?:scad|csg)$/i.test(openedFile));
     const seedScad = hasOriginalOpenedScad
       ? converterModal.source
       : currentDesign.placements.length > 0 || currentDesign.shapes.length > 0 || currentDesign.script
         ? convertDesignToStandaloneScad(currentDesign, { includeRoundtripMarkers: true })
         : converterModal.source;
-    const seedName = openedFile && /\.scad$/i.test(openedFile)
+    const seedName = openedFile && /\.(?:scad|csg)$/i.test(openedFile)
       ? openedFile
       : `${currentDesign.title || 'design'}.scad`;
 
@@ -3725,9 +3737,9 @@ export const CadStudio: React.FC<CadStudioProps> = ({
         await loadScadzBytes(res.bytes, res.fileName, res.path || '');
         return;
       }
-      if (/\.scad$/i.test(res.fileName)) {
+      if (/\.(?:scad|csg)$/i.test(res.fileName)) {
         const text = new TextDecoder('utf-8').decode(res.bytes);
-        openScadAsDisassemblableProject(text, res.fileName, true);
+        await openScadAsDisassemblableProject(text, res.fileName, false);
         return;
       }
       const file = new File([new Uint8Array(res.bytes)], res.fileName);
@@ -4039,9 +4051,9 @@ export const CadStudio: React.FC<CadStudioProps> = ({
         await loadScadzBytes(bytes, file.name, '');
         return;
       }
-      if (/\.scad$/i.test(file.name)) {
+      if (/\.(?:scad|csg)$/i.test(file.name)) {
         const scadText = await file.text();
-        openScadAsDisassemblableProject(scadText, file.name, true);
+        await openScadAsDisassemblableProject(scadText, file.name, false);
         return;
       }
       if (/\.zip$/i.test(file.name)) { await importScadLibrary(file); return; }
@@ -4135,6 +4147,13 @@ export const CadStudio: React.FC<CadStudioProps> = ({
         }
       }
 
+      if (statusInfo.cliColorScheme) {
+        setColorSchemeId(getOpenScadColorScheme(statusInfo.cliColorScheme).id);
+      }
+      if (statusInfo.cliProjection) {
+        setOrthographic(statusInfo.cliProjection.toLowerCase().startsWith('o'));
+      }
+
       if (statusInfo.available && statusInfo.initialFile) {
         const res = await readHostFileByPath(statusInfo.initialFile);
         if (res.ok && res.bytes && res.fileName) {
@@ -4142,9 +4161,12 @@ export const CadStudio: React.FC<CadStudioProps> = ({
             await loadScadzBytes(res.bytes, res.fileName, res.path || statusInfo.initialFile);
             return;
           }
-          if (/\.scad$/i.test(res.fileName)) {
-            const text = new TextDecoder('utf-8').decode(res.bytes);
-            openScadAsDisassemblableProject(text, res.fileName, true);
+          if (/\.(?:scad|csg)$/i.test(res.fileName)) {
+            const decoded = new TextDecoder('utf-8').decode(res.bytes);
+            const text = statusInfo.cliScadPrefix
+              ? `${decoded}\n\n// --- CLI -D / -P Overrides ---\n${statusInfo.cliScadPrefix}`
+              : decoded;
+            await openScadAsDisassemblableProject(text, res.fileName, false);
             return;
           }
         }
@@ -4162,9 +4184,9 @@ export const CadStudio: React.FC<CadStudioProps> = ({
       if (res.ok && res.bytes && res.fileName) {
         if (/\.scadz$/i.test(res.fileName)) {
           await loadScadzBytes(res.bytes, res.fileName, res.path || filePath);
-        } else if (/\.scad$/i.test(res.fileName)) {
+        } else if (/\.(?:scad|csg)$/i.test(res.fileName)) {
           const text = new TextDecoder('utf-8').decode(res.bytes);
-          openScadAsDisassemblableProject(text, res.fileName, true);
+          await openScadAsDisassemblableProject(text, res.fileName, false);
         }
       }
     })();
@@ -4813,7 +4835,7 @@ export const CadStudio: React.FC<CadStudioProps> = ({
       <input
         ref={scadOpenInputRef}
         type="file"
-        accept=".scadz,.scad,text/plain"
+        accept=".scadz,.scad,.csg,text/plain"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -4824,7 +4846,7 @@ export const CadStudio: React.FC<CadStudioProps> = ({
       <input
         ref={projectOpenInputRef}
         type="file"
-        accept=".scadz,.scad,.json,.zip"
+        accept=".scadz,.scad,.csg,.json,.zip"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];

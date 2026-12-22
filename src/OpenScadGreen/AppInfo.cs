@@ -193,6 +193,7 @@ namespace OpenScadGreen
             OsProbeResult os = ProbeOs();
             MemorySnapshot mem = MemoryGovernor.GetSnapshot();
             StringBuilder sb = new StringBuilder();
+            sb.AppendLine("OpenSCAD version 2026.09.29");
             sb.AppendLine(string.Format("{0}  {1} (build {2}, commit {3})", DisplayName, Version, BuildId, GitCommit));
             sb.AppendLine(Tagline);
             sb.AppendLine(string.Format("{0} · {1} ({2})", Publisher, WebsiteLabel, WebsiteUrl));

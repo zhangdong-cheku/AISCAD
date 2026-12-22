@@ -19,7 +19,7 @@ if ($RemoteUrl) {
     }
 }
 
-Write-Host "Pushing MIT source repository to GitHub (branch: main)..."
+Write-Host "Pushing MITNC-1.0 source repository to GitHub (branch: main)..."
 & git push -u origin main
 
 $gh = Get-Command gh -ErrorAction SilentlyContinue
@@ -29,7 +29,7 @@ $releaseFiles = Get-ChildItem (Join-Path $repoRoot "releases") -File -ErrorActio
 
 if ($gh -and $releaseFiles) {
     Write-Host "Uploading green portable executable packages to GitHub Release $Tag ..."
-    & gh release create $Tag @releaseFiles --title "AISCAD $Tag — Portable Green Release (MIT)" --notes-file (Join-Path $repoRoot "CHANGELOG.md")
+    & gh release create $Tag @releaseFiles --title "AISCAD $Tag — Portable Green Release (MITNC-1.0)" --notes-file (Join-Path $repoRoot "CHANGELOG.md")
 } else {
     Write-Host "Tip: Install GitHub CLI (gh) or upload the archives in .\releases\ directly to GitHub Releases ($Tag)."
 }

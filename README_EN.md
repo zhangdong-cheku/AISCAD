@@ -5,8 +5,8 @@
 **Design Machines That Move — With Parametric Code**  
 Parametric 3D CAD · `.scadz` Disassemblable Multi-Part Assemblies · Rigid-Body & Contact Physics Simulation · Voxel FEM Stress Analysis · Offline Local AI CAD Synthesis
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-f59f00.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.2.1-2563eb.svg)](./VERSION)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+[![Version](https://img.shields.io/badge/Version-0.3.0-2563eb.svg)](./VERSION)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20%7C%20Win7%20Compat-0f766e.svg)](#quick-start-portable-green-packages)
 [![Engine](https://img.shields.io/badge/Geometry-OpenSCAD%20Manifold-7c3aed.svg)](#architecture)
 
@@ -20,7 +20,7 @@ Parametric 3D CAD · `.scadz` Disassemblable Multi-Part Assemblies · Rigid-Body
 
 ## Overview
 
-**AISCAD** is an open-source, portable parametric 3D CAD, multi-part assembly, and mechanical simulation studio built for robotics engineering, mechanical design, and interactive STEM education (created by **MOOC2.AI · ZhangGong Garage** and released under the **MIT License**).
+**AISCAD** is an open-source, portable parametric 3D CAD, multi-part assembly, and mechanical simulation studio built for robotics engineering, mechanical design, and interactive STEM education (created by **MOOC2.AI · ZhangGong Garage** and released under the **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)**).
 
 Powered by a **zero-port in-process WebView2 virtual host**, AISCAD unifies the native C++ **OpenSCAD Manifold** boolean geometry kernel, a lossless **`.scadz` single-file multi-part assembly format**, **MuJoCo & Rapier** rigid-body and contact-transmission physics, **Voxel Finite Element Stress Analysis (FEM)**, and an offline native C++ **`Nanbeige4.3-3B` parametric CAD AI pipeline** inside a single green portable folder that runs out of the box with zero installation.
 
@@ -63,20 +63,22 @@ Ready-to-run green portable executable archives are included directly in [`relea
 
 | Portable Package | Target OS | Description |
 |---|---|---|
-| `releases/AISCAD_v0.2.1_Win10_Win11_Portable_Lite.zip` | Windows 10 (1809+) / Windows 11 x64 | **Recommended Standard Edition (~106 MB)**: Bundles native OpenSCAD Manifold engine, `BOSL2` & `MCAD` libraries, WebView2 loader, and native C++ `llama-server` AI runtime (offline GGUF weights can be downloaded on demand or paired with any remote OpenAI API). |
-| `releases/AISCAD_v0.2.1_Win7_Compat_Portable_WASM.zip` | Windows 7 SP1 / 8.1 / Lightweight | **Ultra-Compact WASM Edition (~15 MB)**: Bundles WebAssembly OpenSCAD geometry engine and the complete 3D Studio & physics workspace. |
+| `releases/AISCAD_v0.3.0_Win10_Win11_Portable_Lite.zip` | Windows 10 (1809+) / Windows 11 x64 | **Recommended Standard Edition (~107 MB)**: Bundles native OpenSCAD Manifold engine, `BOSL2` & `MCAD` libraries, WebView2 loader, and native C++ `llama-server` AI runtime (offline GGUF weights can be downloaded on demand or paired with any remote OpenAI API). |
+| `releases/AISCAD_v0.3.0_Win7_Compat_Portable_WASM.zip` | Windows 7 SP1 / 8.1 / Lightweight | **Ultra-Compact WASM Edition (~15 MB)**: Bundles WebAssembly OpenSCAD geometry engine and the complete 3D Studio & physics workspace. |
 
 ### Running AISCAD
 1. Verify checksums against [`releases/SHA256SUMS.txt`](./releases/SHA256SUMS.txt) and extract the archive into any writable folder.
 2. Double-click **`AISCAD.exe`** (automatically binds `.scad` and `.scadz` per-user file associations on startup without admin rights).
 3. Useful CLI commands:
    ```powershell
-   AISCAD.exe --version                         # Print version, commit hash & hardware diagnostics
-   AISCAD.exe --selftest                        # Run geometry engine & archive self-test
-   AISCAD.exe --safe-mode                       # Launch in Safe Mode (disables GPU probe & heavy workers)
-   AISCAD.exe model.scad                        # Open and decompose .scad into disassemblable 3D parts
-   AISCAD.exe --render input.scad output.stl    # Headless batch render to STL / GLB / 3MF
-   AISCAD.exe cli -o out.stl -D w=60 in.scad    # Direct OpenSCAD CLI flag passthrough
+   AISCAD --version                             # Print OpenSCAD / AISCAD version & hardware diagnostics (-v)
+   AISCAD --help                                # Print full OpenSCAD-compatible CLI reference (-h)
+   AISCAD --selftest                            # Run geometry engine & archive self-test
+   AISCAD --safe-mode                           # Launch in Safe Mode (disables GPU probe & heavy workers)
+   AISCAD model.scad                            # Auto split-import .scad (auto fallback to whole import on failure)
+   AISCAD -o out.stl -D w=60 in.scad            # 100% direct OpenSCAD CLI compatibility (stdin/stdout, all flags)
+   AISCAD --associate                           # Bind .scad / .scadz / .csg file associations
+   AISCAD --shortcut                            # Create AISCAD Desktop shortcut
    ```
 
 ---
@@ -95,7 +97,7 @@ AISCAD/
 ├── docs/                    # Format specs, design docs, QA benchmarks & Retina UI screenshots
 ├── releases/                # Pre-built green portable executable .zip packages & SHA-256 manifest
 ├── build.ps1                # One-command frontend build, C# compile, test gate & portable packager
-└── LICENSE                  # MIT License
+└── LICENSE                  # MIT + NO CLAUDE License (MITNC-1.0)
 ```
 
 ---
@@ -129,5 +131,5 @@ See [BUILD.md](./BUILD.md) for detailed build options and [TESTING.md](./TESTING
 
 ## License & Third-Party Notices
 
-- **MIT License**: All original AISCAD source code in this repository (`src/OpenScadGreen/` C# desktop host, `studio/` TypeScript frontend, `.scadz` archive & AST/CSG decomposer, AI modeling spec synthesizer & Euler-genus topological auditor, and build/test tooling) is licensed under the **[MIT License](./LICENSE)**.
+- **MIT + NO CLAUDE License (MITNC-1.0)**: All original AISCAD source code in this repository (`src/OpenScadGreen/` C# desktop host, `studio/` TypeScript frontend, `.scadz` archive & AST/CSG decomposer, AI modeling spec synthesizer & Euler-genus topological auditor, and build/test tooling) is licensed under the **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)** (SPDX: `LicenseRef-MITNC-1.0`).
 - **Third-Party Open-Source Components**: Pre-built portable archives in `releases/` bundle unmodified standalone third-party runtime binaries and CAD libraries—including [OpenSCAD](https://openscad.org/) (`GPL-2.0-or-later`, invoked out-of-process as a separate CLI executable), [llama.cpp](https://github.com/ggml-org/llama.cpp) (`MIT`), [MuJoCo](https://mujoco.org/) (`Apache-2.0`), [Three.js](https://threejs.org/) (`MIT`), [BOSL2](https://github.com/BelfrySCAD/BOSL2) (`BSD-2-Clause`), and [MCAD](https://github.com/openscad/MCAD) (`LGPL-2.1`). Each third-party component remains governed by its respective license; see [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt) and [`licenses/`](./licenses) for complete license texts and upstream source links.

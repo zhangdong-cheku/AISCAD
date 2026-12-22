@@ -726,7 +726,10 @@ namespace OpenScadGreen
         }
 
         /// <summary>
-        /// OpenSCAD CLI compatibility passthrough (`AISCAD.exe cli -o out.stl -D x=1 in.scad`).
+        /// Full OpenSCAD CLI compatibility passthrough (`AISCAD -o out.stl -D x=1 in.scad`, `AISCAD.exe -o ...`, `AISCAD.exe cli ...`).
+        /// Supports all OpenSCAD 2021-2026 flags, stdin (`-`), binary stdout (`-o -`), multiple `-o` targets,
+        /// `.scadz` / `.glb` input-output extensions, legacy `-s` / `-x` aliases, Boost `--render` / `--preview`
+        /// normalization, and automatic headless PNG rasterizer fallback when OpenGL/Mesa DLLs are absent.
         /// </summary>
         public static int RunCliPassthrough(string[] rawArgs)
         {
@@ -736,57 +739,643 @@ namespace OpenScadGreen
                 return 1;
             }
 
-            List<string> args = new List<string>();
-            bool hasBackend = false;
-            if (rawArgs != null)
-            {
-                for (int i = 0; i < rawArgs.Length; i++)
-                {
-                    string a = rawArgs[i] ?? "";
-                    if (a.StartsWith("--backend", StringComparison.OrdinalIgnoreCase))
-                        hasBackend = true;
-                    args.Add(QuoteArgIfNeeded(a));
-                }
-            }
-            if (!hasBackend && args.Count > 0)
-            {
-                args.Insert(0, "--backend=Manifold");
-            }
+            List<string> normalized = new List<string>();
+            List<string> deferredFlags = new List<string>();
+            List<KeyValuePair<string, string>> stagedOutputs = new List<KeyValuePair<string, string>>();
+            List<KeyValuePair<string, string>> glbOutputs = new List<KeyValuePair<string, string>>();
+            List<string> scadzTargets = new List<string>();
+            List<string> pngTargets = new List<string>();
+            List<string> tempFilesToClean = new List<string>();
+            string callerCwd = Environment.CurrentDirectory;
 
-            ProcessStartInfo psi = new ProcessStartInfo(PortablePaths.EngineCom)
+            Func<string, string> stageOutputIfNonAscii = delegate(string rawOutPath)
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8,
-                WorkingDirectory = Environment.CurrentDirectory,
-                Arguments = string.Join(" ", args.ToArray())
+                if (string.IsNullOrEmpty(rawOutPath) || rawOutPath == "-") return rawOutPath;
+                string fullOut = Path.IsPathRooted(rawOutPath)
+                    ? Path.GetFullPath(rawOutPath)
+                    : Path.GetFullPath(Path.Combine(callerCwd, rawOutPath));
+                string parentDir = Path.GetDirectoryName(fullOut);
+                if (!string.IsNullOrEmpty(parentDir)) Directory.CreateDirectory(parentDir);
+                if (PortablePaths.IsAsciiPath(fullOut))
+                    return fullOut;
+                Directory.CreateDirectory(PortablePaths.AsciiSafeTempRoot);
+                string ext = Path.GetExtension(fullOut);
+                if (string.IsNullOrEmpty(ext)) ext = ".out";
+                string staged = Path.Combine(PortablePaths.AsciiSafeTempRoot, "aiscad-cli-out-" + Guid.NewGuid().ToString("N") + ext);
+                tempFilesToClean.Add(staged);
+                stagedOutputs.Add(new KeyValuePair<string, string>(staged, fullOut));
+                return staged;
             };
-            psi.EnvironmentVariables["OPENSCADPATH"] = PortablePaths.LibrariesDir;
 
-            using (Process proc = new Process { StartInfo = psi })
+            Func<string, string> stageInputFileIfNonAscii = delegate(string rawInPath)
             {
-                proc.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
+                if (string.IsNullOrEmpty(rawInPath) || rawInPath == "-") return rawInPath;
+                string cand = Path.IsPathRooted(rawInPath)
+                    ? rawInPath
+                    : Path.Combine(callerCwd, rawInPath);
+                if (!File.Exists(cand)) return rawInPath;
+                string fullIn = Path.GetFullPath(cand);
+                if (PortablePaths.IsAsciiPath(fullIn)) return fullIn;
+                Directory.CreateDirectory(PortablePaths.AsciiSafeTempRoot);
+                string ext = Path.GetExtension(fullIn);
+                string stagedIn = Path.Combine(PortablePaths.AsciiSafeTempRoot, "aiscad-cli-in-" + Guid.NewGuid().ToString("N") + ext);
+                File.Copy(fullIn, stagedIn, true);
+                tempFilesToClean.Add(stagedIn);
+                return stagedIn;
+            };
+
+            bool hasBackend = false;
+            bool isInfoOrHelpOnly = false;
+            bool usesStdin = false;
+            bool wantsPngOrOpenGl = false;
+            bool hasAnimate = false;
+            string explicitExportFormat = "";
+            int imgW = 640;
+            int imgH = 480;
+            bool ortho = false;
+            string firstInputScadPath = "";
+            bool afterDoubleDash = false;
+
+            try
+            {
+                if (rawArgs != null)
                 {
-                    if (e.Data != null) Console.Out.WriteLine(e.Data);
-                };
-                proc.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e)
-                {
-                    if (e.Data != null) Console.Error.WriteLine(e.Data);
-                };
-                if (!proc.Start())
-                {
-                    Console.Error.WriteLine("无法启动建模引擎。");
-                    return 1;
+                    for (int i = 0; i < rawArgs.Length; i++)
+                    {
+                        string a = rawArgs[i] ?? "";
+                        if (afterDoubleDash)
+                        {
+                            string resolvedPos = PrepareCliPositionalInput(a, tempFilesToClean, ref usesStdin, ref firstInputScadPath);
+                            normalized.Add(resolvedPos);
+                            continue;
+                        }
+                        if (a == "--")
+                        {
+                            afterDoubleDash = true;
+                            normalized.Add("--");
+                            continue;
+                        }
+                        if (a == "-")
+                        {
+                            usesStdin = true;
+                            normalized.Add("-");
+                            continue;
+                        }
+
+                        if (string.Equals(a, "--info", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(a, "--help-export", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(a, "-h", StringComparison.Ordinal) ||
+                            string.Equals(a, "--help", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isInfoOrHelpOnly = true;
+                            if (string.Equals(a, "--info", StringComparison.OrdinalIgnoreCase))
+                                wantsPngOrOpenGl = true;
+                            normalized.Add(a);
+                            continue;
+                        }
+
+                        if (a.StartsWith("--backend", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasBackend = true;
+                            normalized.Add(a);
+                            if (string.Equals(a, "--backend", StringComparison.OrdinalIgnoreCase) && i + 1 < rawArgs.Length)
+                                normalized.Add(rawArgs[++i]);
+                            continue;
+                        }
+
+                        if (a.StartsWith("--export-format", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string fmtVal = "";
+                            if (a.IndexOf('=') >= 0)
+                            {
+                                fmtVal = a.Substring(a.IndexOf('=') + 1).Trim();
+                                explicitExportFormat = fmtVal;
+                                if (string.Equals(fmtVal, "glb", StringComparison.OrdinalIgnoreCase))
+                                    normalized.Add("--export-format=binstl");
+                                else
+                                    normalized.Add(a);
+                            }
+                            else
+                            {
+                                fmtVal = (i + 1 < rawArgs.Length) ? (rawArgs[++i] ?? "").Trim() : "";
+                                explicitExportFormat = fmtVal;
+                                normalized.Add("--export-format");
+                                normalized.Add(string.Equals(fmtVal, "glb", StringComparison.OrdinalIgnoreCase) ? "binstl" : fmtVal);
+                            }
+                            if (string.Equals(fmtVal, "png", StringComparison.OrdinalIgnoreCase))
+                                wantsPngOrOpenGl = true;
+                            continue;
+                        }
+
+                        if (a.StartsWith("--imgsize", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string szVal = a.IndexOf('=') >= 0
+                                ? a.Substring(a.IndexOf('=') + 1)
+                                : (i + 1 < rawArgs.Length ? rawArgs[++i] : "");
+                            TryParseImgSize(szVal, ref imgW, ref imgH);
+                            if (a.IndexOf('=') >= 0) normalized.Add(a);
+                            else { normalized.Add("--imgsize"); normalized.Add(szVal); }
+                            continue;
+                        }
+
+                        if (a.StartsWith("--projection", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string pVal = a.IndexOf('=') >= 0
+                                ? a.Substring(a.IndexOf('=') + 1)
+                                : (i + 1 < rawArgs.Length ? rawArgs[++i] : "");
+                            if (!string.IsNullOrEmpty(pVal) && pVal.StartsWith("o", StringComparison.OrdinalIgnoreCase))
+                                ortho = true;
+                            if (a.IndexOf('=') >= 0) normalized.Add(a);
+                            else { normalized.Add("--projection"); normalized.Add(pVal); }
+                            continue;
+                        }
+
+                        if (a.StartsWith("--animate", StringComparison.OrdinalIgnoreCase) &&
+                            !a.StartsWith("--animate_sharding", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasAnimate = true;
+                            wantsPngOrOpenGl = true;
+                            if (a.IndexOf('=') >= 0) normalized.Add(a);
+                            else
+                            {
+                                normalized.Add(a);
+                                if (i + 1 < rawArgs.Length) normalized.Add(rawArgs[++i]);
+                            }
+                            continue;
+                        }
+
+                        // Boost implicit_value("") guard: bare `--render` or `--preview` immediately before positional file
+                        // would otherwise swallow the input `.scad` filename as its option argument.
+                        if (string.Equals(a, "--render", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(a, "--preview", StringComparison.OrdinalIgnoreCase))
+                        {
+                            wantsPngOrOpenGl = true;
+                            string nextTok = (i + 1 < rawArgs.Length) ? (rawArgs[i + 1] ?? "") : "";
+                            bool nextIsOption = nextTok.StartsWith("-", StringComparison.Ordinal) && nextTok.Length > 1;
+                            bool nextLooksLikeScadInput = !nextIsOption && (
+                                nextTok == "-" ||
+                                nextTok.EndsWith(".scad", StringComparison.OrdinalIgnoreCase) ||
+                                nextTok.EndsWith(".scadz", StringComparison.OrdinalIgnoreCase) ||
+                                nextTok.EndsWith(".csg", StringComparison.OrdinalIgnoreCase) ||
+                                File.Exists(nextTok));
+                            if (nextLooksLikeScadInput || string.IsNullOrEmpty(nextTok))
+                            {
+                                // Defer to front of command line (before `-o`) so Boost gives it implicit `""`
+                                deferredFlags.Add(a);
+                            }
+                            else
+                            {
+                                normalized.Add(a);
+                            }
+                            continue;
+                        }
+
+                        // Output target options: `-o`, `--o`, `-o<path>`, `--o=<path>`, plus legacy `-s` / `-x`
+                        string outTarget;
+                        if (TryExtractOutputOptionValue(rawArgs, ref i, out outTarget))
+                        {
+                            if (outTarget == "-")
+                            {
+                                normalized.Add("-o");
+                                normalized.Add("-");
+                            }
+                            else if (outTarget.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(explicitExportFormat, "glb", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string fullGlb = Path.IsPathRooted(outTarget)
+                                    ? Path.GetFullPath(outTarget)
+                                    : Path.GetFullPath(Path.Combine(callerCwd, outTarget));
+                                Directory.CreateDirectory(PortablePaths.AsciiSafeTempRoot);
+                                string tmpStl = Path.Combine(PortablePaths.AsciiSafeTempRoot, "aiscad-cli-glb-" + Guid.NewGuid().ToString("N") + ".stl");
+                                tempFilesToClean.Add(tmpStl);
+                                normalized.Add("-o");
+                                normalized.Add(tmpStl);
+                                glbOutputs.Add(new KeyValuePair<string, string>(tmpStl, fullGlb));
+                            }
+                            else if (outTarget.EndsWith(".scadz", StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(explicitExportFormat, "scadz", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string fullScadz = Path.IsPathRooted(outTarget)
+                                    ? Path.GetFullPath(outTarget)
+                                    : Path.GetFullPath(Path.Combine(callerCwd, outTarget));
+                                scadzTargets.Add(fullScadz);
+                            }
+                            else
+                            {
+                                string fullOut = Path.IsPathRooted(outTarget)
+                                    ? Path.GetFullPath(outTarget)
+                                    : Path.GetFullPath(Path.Combine(callerCwd, outTarget));
+                                if (fullOut.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    wantsPngOrOpenGl = true;
+                                    pngTargets.Add(fullOut);
+                                }
+                                normalized.Add("-o");
+                                normalized.Add(stageOutputIfNonAscii(fullOut));
+                            }
+                            continue;
+                        }
+
+                        if (a.StartsWith("--summary-file", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string sfVal = a.IndexOf('=') >= 0
+                                ? a.Substring(a.IndexOf('=') + 1)
+                                : (i + 1 < rawArgs.Length ? rawArgs[++i] : "");
+                            string safeSf = sfVal == "-" ? "-" : stageOutputIfNonAscii(sfVal);
+                            normalized.Add("--summary-file");
+                            normalized.Add(safeSf);
+                            continue;
+                        }
+
+                        if (a == "-d" || a == "--d" || a.StartsWith("--d=", StringComparison.Ordinal) ||
+                            (a.StartsWith("-d", StringComparison.Ordinal) && a.Length > 2 && a[1] != '-'))
+                        {
+                            string dVal = (a == "-d" || a == "--d")
+                                ? (i + 1 < rawArgs.Length ? rawArgs[++i] : "")
+                                : (a.StartsWith("--d=", StringComparison.Ordinal) ? a.Substring(4) : a.Substring(2));
+                            normalized.Add("-d");
+                            normalized.Add(stageOutputIfNonAscii(dVal));
+                            continue;
+                        }
+
+                        if (a == "-p" || a == "--p" || a.StartsWith("--p=", StringComparison.Ordinal) ||
+                            (a.StartsWith("-p", StringComparison.Ordinal) && a.Length > 2 && a[1] != '-'))
+                        {
+                            string pFile = (a == "-p" || a == "--p")
+                                ? (i + 1 < rawArgs.Length ? rawArgs[++i] : "")
+                                : (a.StartsWith("--p=", StringComparison.Ordinal) ? a.Substring(4) : a.Substring(2));
+                            normalized.Add("-p");
+                            normalized.Add(stageInputFileIfNonAscii(pFile));
+                            continue;
+                        }
+
+                        // Known value-taking OpenSCAD options (keep option + value paired so value is not treated as positional input)
+                        if (IsOpenScadSingleValueFlag(a))
+                        {
+                            normalized.Add(a);
+                            if (i + 1 < rawArgs.Length)
+                                normalized.Add(rawArgs[++i]);
+                            continue;
+                        }
+
+                        if (!a.StartsWith("-", StringComparison.Ordinal))
+                        {
+                            string resolvedPos = PrepareCliPositionalInput(a, tempFilesToClean, ref usesStdin, ref firstInputScadPath);
+                            normalized.Add(resolvedPos);
+                            continue;
+                        }
+
+                        normalized.Add(a);
+                    }
                 }
-                ProcessJobGuard.AttachToHostLifetimeJob(proc);
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
-                proc.WaitForExit();
-                return proc.ExitCode;
+
+                // Handle `.scadz` conversion targets if requested via `-o out.scadz`
+                if (scadzTargets.Count > 0 && !string.IsNullOrEmpty(firstInputScadPath) && File.Exists(firstInputScadPath))
+                {
+                    foreach (string scadzDst in scadzTargets)
+                    {
+                        ScadzArchive.ConvertScadFileToScadzFile(firstInputScadPath, scadzDst);
+                    }
+                    if (!normalized.Contains("-o") && !hasAnimate && !isInfoOrHelpOnly)
+                        return 0;
+                }
+
+                for (int d = deferredFlags.Count - 1; d >= 0; d--)
+                {
+                    normalized.Insert(0, deferredFlags[d]);
+                }
+
+                if (!hasBackend && !isInfoOrHelpOnly && normalized.Count > 0)
+                {
+                    normalized.Insert(0, "--backend=Manifold");
+                }
+
+                List<string> quotedArgs = new List<string>(normalized.Count);
+                foreach (string tok in normalized)
+                    quotedArgs.Add(QuoteArgIfNeeded(tok));
+
+                // Select engine binary: if PNG/OpenGL is requested and trimmed portable EngineDir lacks opengl32.dll,
+                // prefer installed SystemOpenScadCom when available (with OPENSCADPATH pointing to AISCAD's bundled BOSL2/MCAD).
+                string chosenEngineCom = PortablePaths.EngineCom;
+                if (wantsPngOrOpenGl &&
+                    !File.Exists(Path.Combine(PortablePaths.EngineDir, "opengl32.dll")) &&
+                    !string.IsNullOrEmpty(PortablePaths.SystemOpenScadCom) &&
+                    File.Exists(PortablePaths.SystemOpenScadCom))
+                {
+                    chosenEngineCom = PortablePaths.SystemOpenScadCom;
+                }
+
+                string libEnv = PortablePaths.LibrariesDir ?? "";
+                string workDir = PortablePaths.IsAsciiPath(callerCwd)
+                    ? callerCwd
+                    : PortablePaths.AsciiSafeTempRoot;
+                Directory.CreateDirectory(PortablePaths.AsciiSafeTempRoot);
+
+                ProcessStartInfo psi = new ProcessStartInfo(chosenEngineCom)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = usesStdin,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    WorkingDirectory = Directory.Exists(workDir) ? workDir : PortablePaths.EngineDir,
+                    Arguments = string.Join(" ", quotedArgs.ToArray())
+                };
+                if (!string.IsNullOrEmpty(libEnv))
+                {
+                    string existingPath = Environment.GetEnvironmentVariable("OPENSCADPATH");
+                    psi.EnvironmentVariables["OPENSCADPATH"] = string.IsNullOrEmpty(existingPath)
+                        ? libEnv
+                        : (existingPath + ";" + libEnv);
+                }
+
+                int exitCode;
+                using (Process proc = new Process { StartInfo = psi })
+                {
+                    if (!proc.Start())
+                    {
+                        Console.Error.WriteLine("无法启动建模引擎。");
+                        return 1;
+                    }
+                    ProcessJobGuard.AttachToHostLifetimeJob(proc);
+
+                    Stream hostOut = Console.OpenStandardOutput();
+                    Stream hostErr = Console.OpenStandardError();
+
+                    Thread outPump = new Thread(delegate()
+                    {
+                        PumpRawStream(proc.StandardOutput.BaseStream, hostOut);
+                    }) { IsBackground = true };
+                    Thread errPump = new Thread(delegate()
+                    {
+                        PumpRawStream(proc.StandardError.BaseStream, hostErr);
+                    }) { IsBackground = true };
+                    outPump.Start();
+                    errPump.Start();
+
+                    if (usesStdin)
+                    {
+                        try
+                        {
+                            Stream hostIn = Console.OpenStandardInput();
+                            PumpRawStream(hostIn, proc.StandardInput.BaseStream);
+                        }
+                        catch { }
+                        try { proc.StandardInput.Close(); } catch { }
+                    }
+
+                    proc.WaitForExit();
+                    try { outPump.Join(3000); } catch { }
+                    try { errPump.Join(3000); } catch { }
+                    exitCode = proc.ExitCode;
+                }
+
+                // Commit any ASCII-staged output files (`-o`, `-d`, `--summary-file`) back to their non-ASCII target paths
+                foreach (KeyValuePair<string, string> kv in stagedOutputs)
+                {
+                    if (File.Exists(kv.Key))
+                    {
+                        try { ReplaceFileWithRetry(kv.Key, kv.Value); }
+                        catch { try { File.Copy(kv.Key, kv.Value, true); } catch { } }
+                    }
+                }
+
+                // Post-process any `.glb` output targets from staged binary STL
+                if (exitCode == 0)
+                {
+                    foreach (KeyValuePair<string, string> kv in glbOutputs)
+                    {
+                        string srcStl = kv.Key;
+                        string dstGlb = kv.Value;
+                        if (File.Exists(srcStl) && new FileInfo(srcStl).Length > 84)
+                        {
+                            string gDir = Path.GetDirectoryName(dstGlb);
+                            if (!string.IsNullOrEmpty(gDir)) Directory.CreateDirectory(gDir);
+                            StlMesh mesh = StlMesh.Load(srcStl);
+                            SystemIntegration.ExportStlMeshToGlb(mesh, dstGlb);
+                        }
+                    }
+                }
+
+                // Headless software rasterizer fallback for `-o *.png` if running on a trimmed portable zip without Mesa/OpenGL
+                if (pngTargets.Count > 0 && !string.IsNullOrEmpty(firstInputScadPath) && File.Exists(firstInputScadPath))
+                {
+                    bool anyMissingPng = exitCode != 0;
+                    foreach (string pngPath in pngTargets)
+                    {
+                        if (!File.Exists(pngPath) || new FileInfo(pngPath).Length == 0)
+                            anyMissingPng = true;
+                    }
+                    if (anyMissingPng)
+                    {
+                        string fallbackStl = Path.Combine(PortablePaths.AsciiSafeTempRoot, "aiscad-png-fb-" + Guid.NewGuid().ToString("N") + ".stl");
+                        tempFilesToClean.Add(fallbackStl);
+                        ExportResult stlRes = new OpenScadEngine().ExportSync(firstInputScadPath, fallbackStl, 180000);
+                        if (stlRes.Ok && File.Exists(fallbackStl))
+                        {
+                            StlMesh mesh = StlMesh.Load(fallbackStl);
+                            foreach (string pngPath in pngTargets)
+                            {
+                                string pDir = Path.GetDirectoryName(pngPath);
+                                if (!string.IsNullOrEmpty(pDir)) Directory.CreateDirectory(pDir);
+                                using (System.Drawing.Bitmap bmp = MeshRasterizer.Render(
+                                    mesh,
+                                    new CameraState(0.75f, 0.55f, 1f, 0f, 0f, ortho),
+                                    imgW,
+                                    imgH))
+                                {
+                                    bmp.Save(pngPath, System.Drawing.Imaging.ImageFormat.Png);
+                                }
+                            }
+                            exitCode = 0;
+                        }
+                    }
+                }
+
+                return exitCode;
             }
+            finally
+            {
+                foreach (string f in tempFilesToClean)
+                {
+                    if (f.IndexOf("::GLB::", StringComparison.Ordinal) >= 0) continue;
+                    try { if (File.Exists(f)) File.Delete(f); } catch { }
+                }
+            }
+        }
+
+        private static void PumpRawStream(Stream src, Stream dst)
+        {
+            if (src == null) return;
+            byte[] buf = new byte[16384];
+            try
+            {
+                int n;
+                while ((n = src.Read(buf, 0, buf.Length)) > 0)
+                {
+                    if (dst != null && dst != Stream.Null)
+                    {
+                        dst.Write(buf, 0, n);
+                        dst.Flush();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static void TryParseImgSize(string raw, ref int w, ref int h)
+        {
+            if (string.IsNullOrEmpty(raw)) return;
+            string[] parts = raw.Split(',', 'x', 'X');
+            if (parts.Length >= 2)
+            {
+                int pw, ph;
+                if (int.TryParse(parts[0].Trim(), out pw) && int.TryParse(parts[1].Trim(), out ph) && pw > 0 && ph > 0)
+                {
+                    w = pw;
+                    h = ph;
+                }
+            }
+        }
+
+        private static bool TryExtractOutputOptionValue(string[] args, ref int idx, out string outValue)
+        {
+            outValue = null;
+            string a = args[idx] ?? "";
+            if (a == "-o" || a == "--o" || a == "-s" || a == "--s" || a == "-x" || a == "--x")
+            {
+                if (idx + 1 < args.Length)
+                {
+                    outValue = args[++idx] ?? "";
+                    return true;
+                }
+                return false;
+            }
+            if (a.StartsWith("--o=", StringComparison.Ordinal) ||
+                a.StartsWith("--s=", StringComparison.Ordinal) ||
+                a.StartsWith("--x=", StringComparison.Ordinal))
+            {
+                outValue = a.Substring(4);
+                return true;
+            }
+            if ((a.StartsWith("-o", StringComparison.Ordinal) ||
+                 a.StartsWith("-s", StringComparison.Ordinal) ||
+                 a.StartsWith("-x", StringComparison.Ordinal)) && a.Length > 2 && a[1] != '-')
+            {
+                outValue = a.Substring(2);
+                return true;
+            }
+            return false;
+        }
+
+        internal static bool IsOpenScadSingleValueFlag(string a)
+        {
+            if (string.IsNullOrEmpty(a)) return false;
+            switch (a)
+            {
+                case "-o":
+                case "--o":
+                case "-s":
+                case "--s":
+                case "-x":
+                case "--x":
+                case "-O":
+                case "--O":
+                case "-D":
+                case "--D":
+                case "-p":
+                case "--p":
+                case "-P":
+                case "--P":
+                case "-d":
+                case "--d":
+                case "-m":
+                case "--m":
+                case "--export-format":
+                case "--enable":
+                case "--camera":
+                case "--backend":
+                case "--imgsize":
+                case "--animate":
+                case "--animate_sharding":
+                case "--view":
+                case "--projection":
+                case "--csglimit":
+                case "--summary":
+                case "--summary-file":
+                case "--colorscheme":
+                case "--trace-depth":
+                case "--trace-usermodule-parameters":
+                case "--check-parameters":
+                case "--check-parameter-ranges":
+                case "--debug":
+                case "--trust-python":
+                case "--python-module":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string PrepareCliPositionalInput(
+            string token,
+            List<string> tempFilesToClean,
+            ref bool usesStdin,
+            ref string firstInputScadPath)
+        {
+            if (token == "-")
+            {
+                usesStdin = true;
+                return "-";
+            }
+            string clean = token.Trim();
+            string resolvedCandidate = Path.IsPathRooted(clean)
+                ? clean
+                : Path.Combine(Environment.CurrentDirectory, clean);
+            if (resolvedCandidate.EndsWith(".scadz", StringComparison.OrdinalIgnoreCase) && File.Exists(resolvedCandidate))
+            {
+                Directory.CreateDirectory(PortablePaths.AsciiSafeTempRoot);
+                string unpackedScad = Path.Combine(
+                    PortablePaths.AsciiSafeTempRoot,
+                    "aiscad-cli-scadz-" + Guid.NewGuid().ToString("N") + ".scad");
+                string scadSrc = SystemIntegration.ReadScadzMainSource(File.ReadAllBytes(resolvedCandidate));
+                File.WriteAllText(unpackedScad, scadSrc, Utf8NoBom);
+                tempFilesToClean.Add(unpackedScad);
+                if (string.IsNullOrEmpty(firstInputScadPath))
+                    firstInputScadPath = unpackedScad;
+                return unpackedScad;
+            }
+            if (File.Exists(resolvedCandidate))
+            {
+                string fullIn = Path.GetFullPath(resolvedCandidate);
+                if (string.IsNullOrEmpty(firstInputScadPath))
+                    firstInputScadPath = fullIn;
+                if (!PortablePaths.IsAsciiPath(fullIn))
+                {
+                    Directory.CreateDirectory(PortablePaths.AsciiSafeTempRoot);
+                    string ext = Path.GetExtension(fullIn);
+                    if (string.IsNullOrEmpty(ext)) ext = ".scad";
+                    string stagedScad = Path.Combine(
+                        PortablePaths.AsciiSafeTempRoot,
+                        "aiscad-cli-scad-" + Guid.NewGuid().ToString("N") + ext);
+                    if (ext.Equals(".scad", StringComparison.OrdinalIgnoreCase) ||
+                        ext.Equals(".csg", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string resolvedSrc = ScadzArchive.ResolveScadExternalDependencies(
+                            File.ReadAllText(fullIn, Encoding.UTF8),
+                            fullIn);
+                        File.WriteAllText(stagedScad, resolvedSrc, Utf8NoBom);
+                    }
+                    else
+                    {
+                        File.Copy(fullIn, stagedScad, true);
+                    }
+                    tempFilesToClean.Add(stagedScad);
+                    return stagedScad;
+                }
+                return fullIn;
+            }
+            return clean;
         }
 
         public static void LaunchGui(string scadFile)

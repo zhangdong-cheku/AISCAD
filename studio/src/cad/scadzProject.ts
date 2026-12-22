@@ -59,6 +59,7 @@ export const unpackScadzProject = parseScadzArchive;
 
 export {
   applyExplosionOffset,
+  buildWholeImportedScadDesign,
   convertDesignToStandaloneScad,
   decomposeScadToDisassemblableDesign,
   decomposeScadWithAi,
